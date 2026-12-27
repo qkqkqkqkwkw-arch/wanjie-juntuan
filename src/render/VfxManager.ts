@@ -1,0 +1,284 @@
+import * as THREE from 'three';
+import { BattleEvent, LootDrop } from '../core/types';
+import { ModelRegistry } from './ModelRegistry';
+
+interface ProjectileItem {
+  mesh: THREE.Mesh;
+  x1: number; y1: number; z1: number;
+  x2: number; y2: number; z2: number;
+  arc: number;
+  t: number;
+  dur: number;
+}
+
+interface TimedMesh {
+  obj: THREE.Object3D;
+  t: number;
+  dur: number;
+  update: (progress: number) => void;
+}
+
+interface DropVisual {
+  id: number;
+  group: THREE.Group;
+  phase: number;
+}
+
+export class VfxManager {
+  private scene: THREE.Scene;
+  private registry: ModelRegistry;
+  private projectiles: ProjectileItem[] = [];
+  private effects: TimedMesh[] = [];
+  private drops = new Map<number, DropVisual>();
+
+  private sphereGeo = new THREE.SphereGeometry(0.18, 8, 8);
+  private arrowGeo = new THREE.ConeGeometry(0.08, 0.72, 5);
+  private ringGeo = new THREE.RingGeometry(0.65, 1.0, 24);
+  private pillarGeo = new THREE.CylinderGeometry(0.45, 1.1, 14, 16, 1, true);
+  private slashGeo = new THREE.RingGeometry(0.55, 1.05, 16, 1, -Math.PI * 0.45, Math.PI * 0.9);
+  private breathGeo = new THREE.ConeGeometry(1.5, 1.0, 12, 1, true);
+
+  constructor(scene: THREE.Scene, registry: ModelRegistry) {
+    this.scene = scene;
+    this.registry = registry;
+    this.arrowGeo.rotateZ(-Math.PI / 2);
+    this.ringGeo.rotateX(-Math.PI / 2);
+    this.breathGeo.rotateZ(Math.PI / 2);
+  }
+
+  public handleEvent(ev: BattleEvent): void {
+    switch (ev.kind) {
+      case 'projectile': {
+        const isArrow = ev.kindTag === 'arrow';
+        const mat = new THREE.MeshBasicMaterial({ color: ev.color });
+        const mesh = new THREE.Mesh(isArrow ? this.arrowGeo : this.sphereGeo, mat);
+        mesh.position.set(ev.x1, ev.y1, ev.z1);
+        this.scene.add(mesh);
+        const dist = Math.hypot(ev.x2 - ev.x1, ev.y2 - ev.y1, ev.z2 - ev.z1);
+        this.projectiles.push({
+          mesh,
+          x1: ev.x1, y1: ev.y1, z1: ev.z1,
+          x2: ev.x2, y2: ev.y2, z2: ev.z2,
+          arc: ev.arc,
+          t: 0,
+          dur: Math.max(0.12, dist / Math.max(8, ev.speed)),
+        });
+        break;
+      }
+      case 'slash': {
+        const mat = new THREE.MeshBasicMaterial({
+          color: ev.color,
+          transparent: true,
+          opacity: 0.9,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(this.slashGeo, mat);
+        mesh.position.set(ev.x, ev.y, ev.z);
+        mesh.rotation.y = ev.facing > 0 ? 0 : Math.PI;
+        mesh.rotation.z = (Math.random() - 0.5) * 0.7;
+        const baseScale = 0.85 * Math.min(2.0, ev.scale);
+        mesh.scale.setScalar(baseScale);
+        this.scene.add(mesh);
+        this.effects.push({
+          obj: mesh,
+          t: 0,
+          dur: 0.22,
+          update: (p) => {
+            mat.opacity = (1 - p) * 0.9;
+            mesh.scale.setScalar(baseScale * (1 + p * 0.55));
+          },
+        });
+        break;
+      }
+      case 'breath': {
+        const mat = new THREE.MeshBasicMaterial({
+          color: ev.color,
+          transparent: true,
+          opacity: 0.68,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(this.breathGeo, mat);
+        mesh.position.set(ev.x + ev.facing * (ev.range * 0.45), ev.y, ev.z);
+        mesh.scale.set(ev.range, 0.95, 1.45);
+        mesh.rotation.y = ev.facing > 0 ? 0 : Math.PI;
+        this.scene.add(mesh);
+        this.effects.push({
+          obj: mesh,
+          t: 0,
+          dur: 0.42,
+          update: (p) => {
+            mat.opacity = (1 - p) * 0.72;
+            mesh.scale.set(ev.range * (0.7 + p * 0.45), 0.75 + p * 0.6, 1.2 + p * 0.9);
+          },
+        });
+        break;
+      }
+      case 'lightning': {
+        const pts: THREE.Vector3[] = [];
+        const steps = 6;
+        for (let i = 0; i <= steps; i++) {
+          const f = i / steps;
+          const jitter = i === 0 || i === steps ? 0 : 0.45;
+          pts.push(new THREE.Vector3(
+            ev.x1 + (ev.x2 - ev.x1) * f + (Math.random() - 0.5) * jitter,
+            ev.y1 + (ev.y2 - ev.y1) * f + (Math.random() - 0.5) * jitter,
+            ev.z1 + (ev.z2 - ev.z1) * f + (Math.random() - 0.5) * jitter,
+          ));
+        }
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({ color: ev.color, transparent: true, opacity: 1 });
+        const line = new THREE.Line(geo, mat);
+        this.scene.add(line);
+        this.effects.push({
+          obj: line,
+          t: 0,
+          dur: 0.24,
+          update: (p) => {
+            mat.opacity = 1 - p;
+            if (p >= 1) geo.dispose();
+          },
+        });
+        break;
+      }
+      case 'pillar': {
+        const mat = new THREE.MeshBasicMaterial({
+          color: ev.color,
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(this.pillarGeo, mat);
+        mesh.position.set(ev.x, 7, ev.z);
+        mesh.scale.set(ev.radius * 0.65, 1, ev.radius * 0.65);
+        this.scene.add(mesh);
+        this.effects.push({
+          obj: mesh,
+          t: 0,
+          dur: 0.75,
+          update: (p) => {
+            mat.opacity = (1 - p) * 0.75;
+            const s = ev.radius * (0.55 + p * 0.65);
+            mesh.scale.set(s, 1 + p * 0.2, s);
+          },
+        });
+        break;
+      }
+      case 'shockwave': {
+        const mat = new THREE.MeshBasicMaterial({
+          color: ev.color,
+          transparent: true,
+          opacity: 0.85,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(this.ringGeo, mat);
+        mesh.position.set(ev.x, 0.14, ev.z);
+        mesh.scale.setScalar(0.5);
+        this.scene.add(mesh);
+        this.effects.push({
+          obj: mesh,
+          t: 0,
+          dur: 0.52,
+          update: (p) => {
+            mat.opacity = (1 - p) * 0.85;
+            mesh.scale.setScalar(0.5 + p * ev.radius);
+          },
+        });
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  public syncDrops(activeDrops: LootDrop[], dt: number, elapsed: number): void {
+    const aliveIds = new Set(activeDrops.map((d) => d.id));
+    for (const [id, vis] of this.drops.entries()) {
+      if (!aliveIds.has(id)) {
+        this.scene.remove(vis.group);
+        this.drops.delete(id);
+      }
+    }
+
+    for (const drop of activeDrops) {
+      let vis = this.drops.get(drop.id);
+      if (!vis) {
+        const modelId = drop.type === 'gold' ? 'drop_gold' : drop.type === 'soul' ? 'drop_soul' : drop.type === 'core' ? 'drop_core' : 'drop_rune';
+        const color = drop.type === 'gold' ? '#fbbf24' : drop.type === 'soul' ? '#38bdf8' : drop.type === 'core' ? '#f97316' : '#c084fc';
+        const group = new THREE.Group();
+        const inst = this.registry.instantiate(modelId, color, false);
+        group.add(inst.root);
+
+        // Glowing loot halo ring underneath for crystal-clear mobile readability
+        const haloMat = new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const halo = new THREE.Mesh(this.ringGeo, haloMat);
+        halo.scale.setScalar(0.55);
+        halo.position.y = -0.25;
+        group.add(halo);
+
+        this.scene.add(group);
+        vis = { id: drop.id, group, phase: Math.random() * Math.PI * 2 };
+        this.drops.set(drop.id, vis);
+      }
+      const bob = Math.sin(elapsed * 4.5 + vis.phase) * 0.14;
+      vis.group.position.set(drop.x, drop.y + bob, drop.z);
+      vis.group.rotation.y += dt * 2.2;
+    }
+  }
+
+  public update(dt: number): void {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.t += dt;
+      const p = Math.min(1, pr.t / pr.dur);
+      const x = pr.x1 + (pr.x2 - pr.x1) * p;
+      const z = pr.z1 + (pr.z2 - pr.z1) * p;
+      const y = pr.y1 + (pr.y2 - pr.y1) * p + Math.sin(p * Math.PI) * pr.arc;
+      pr.mesh.position.set(x, y, z);
+      const dx = pr.x2 - pr.x1;
+      pr.mesh.rotation.y = dx >= 0 ? 0 : Math.PI;
+      if (p >= 1) {
+        this.scene.remove(pr.mesh);
+        (pr.mesh.material as THREE.Material).dispose();
+        this.projectiles.splice(i, 1);
+      }
+    }
+
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const fx = this.effects[i];
+      fx.t += dt;
+      const p = Math.min(1, fx.t / fx.dur);
+      fx.update(p);
+      if (p >= 1) {
+        this.scene.remove(fx.obj);
+        if ((fx.obj as THREE.Mesh).material) {
+          ((fx.obj as THREE.Mesh).material as THREE.Material).dispose();
+        }
+        this.effects.splice(i, 1);
+      }
+    }
+  }
+
+  public clearAll(): void {
+    for (const pr of this.projectiles) this.scene.remove(pr.mesh);
+    this.projectiles = [];
+    for (const fx of this.effects) this.scene.remove(fx.obj);
+    this.effects = [];
+    for (const d of this.drops.values()) this.scene.remove(d.group);
+    this.drops.clear();
+  }
+}

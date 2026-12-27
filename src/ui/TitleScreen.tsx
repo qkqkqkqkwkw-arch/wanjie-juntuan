@@ -1,0 +1,188 @@
+import React, { useState } from 'react';
+import { FactionId, PersistentSave, QualityTier } from '../core/types';
+import { ALL_TALENTS, RACE_LIST } from '../data/races';
+import { STAGE_LIST } from '../data/stages';
+
+interface TitleScreenProps {
+  save: PersistentSave;
+  selectedFaction: FactionId;
+  selectedStage: number;
+  loadingProgress: number;
+  modelsReady: boolean;
+  onSelectFaction: (f: FactionId) => void;
+  onSelectStage: (id: number) => void;
+  onBuyTalent: (talentId: string) => void;
+  onSetQuality: (q: QualityTier) => void;
+  onExportSave: () => string;
+  onImportSave: (code: string) => boolean;
+  onStart: () => void;
+}
+
+export const TitleScreen: React.FC<TitleScreenProps> = ({
+  save,
+  selectedFaction,
+  selectedStage,
+  loadingProgress,
+  modelsReady,
+  onSelectFaction,
+  onSelectStage,
+  onBuyTalent,
+  onSetQuality,
+  onExportSave,
+  onImportSave,
+  onStart,
+}) => {
+  const [showTalents, setShowTalents] = useState(false);
+  const [showSaveIo, setShowSaveIo] = useState(false);
+  const [saveCode, setSaveCode] = useState('');
+  const [ioMsg, setIoMsg] = useState('');
+
+  return (
+    <div className="title-screen">
+      <div className="title-hero">
+        <div className="title-kicker">3D 魔幻军团召唤对推 · 安卓优先</div>
+        <h1 className="title-main">万界军团：纪元对推</h1>
+        <p className="title-sub">24兵种 · 20词条 · 符文镶嵌 · 三合一 · 6神话合成</p>
+      </div>
+
+      <div className="section-label">
+        <span>1. 选择开局种族</span>
+        <span style={{ color: '#fde047' }}>✨ 精粹：{save.essence}</span>
+      </div>
+      <div className="race-grid">
+        {RACE_LIST.map((r) => (
+          <button
+            key={r.id}
+            className={`race-card ${selectedFaction === r.id ? 'selected' : ''}`}
+            onClick={() => onSelectFaction(r.id)}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ color: r.color, fontSize: 14 }}>{r.name}</strong>
+              <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'rgba(245,158,11,0.18)', color: '#fde68a' }}>
+                {r.badge}
+              </span>
+            </div>
+            <div style={{ fontSize: 11, color: '#e2e8f0', fontWeight: 700 }}>{r.subtitle}</div>
+            <div style={{ fontSize: 10.5, color: '#94a3b8', lineHeight: 1.35 }}>{r.passiveSummary}</div>
+          </button>
+        ))}
+      </div>
+
+      <div className="section-label">
+        <span>2. 选择战局模式</span>
+        <span style={{ color: '#94a3b8', fontWeight: 600 }}>最高无尽：第 {save.endlessBestWave} 波</span>
+      </div>
+      <div className="stage-strip">
+        {STAGE_LIST.map((st) => (
+          <button
+            key={st.id}
+            className={`stage-btn ${selectedStage === st.id ? 'selected' : ''}`}
+            onClick={() => onSelectStage(st.id)}
+          >
+            <strong style={{ fontSize: 12, color: st.isEndless ? '#c084fc' : '#f8fafc' }}>{st.name}</strong>
+            <span style={{ fontSize: 10, color: '#94a3b8' }}>{st.difficulty}</span>
+          </button>
+        ))}
+      </div>
+
+      <button className="start-cta" onClick={onStart}>
+        {modelsReady ? '立即出征开战' : `加载 3D 兵模中 (${Math.round(loadingProgress * 100)}%) · 点此直接开战`}
+      </button>
+
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+        <button className="btn-ghost" onClick={() => setShowTalents(true)}>
+          🌟 种族天赋加点 ({save.essence})
+        </button>
+        <button
+          className="btn-ghost"
+          onClick={() => onSetQuality(save.quality === 'low' ? 'medium' : save.quality === 'medium' ? 'high' : 'low')}
+        >
+          画质：{save.quality === 'low' ? '流畅' : save.quality === 'medium' ? '均衡' : '极致'}
+        </button>
+        <button className="btn-ghost" onClick={() => { setSaveCode(onExportSave()); setIoMsg(''); setShowSaveIo(true); }}>
+          💾 存档码
+        </button>
+      </div>
+
+      <div style={{ textAlign: 'center', fontSize: 10.5, color: '#64748b', lineHeight: 1.4 }}>
+        模型源自 Quaternius &amp; KayKit（CC0-1.0），经 Blender 4.0.2 瘦身锻造（总包 9.36 MB）<br />
+        安卓浏览器菜单可点「添加到主屏幕」作为独立 App 畅玩 · 二期可无缝接入云存档
+      </div>
+
+      {showTalents && (
+        <div className="modal-backdrop" onClick={() => setShowTalents(false)}>
+          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="row-card-head">
+              <strong style={{ fontSize: 15, color: '#fde68a' }}>永久天赋树（精粹：{save.essence}）</strong>
+              <button className="btn-ghost" onClick={() => setShowTalents(false)}>关闭</button>
+            </div>
+            <div className="list-grid">
+              {ALL_TALENTS.map((t) => {
+                const rank = save.talentRanks[t.id] ?? 0;
+                const cost = t.costEssence * (rank + 1);
+                const maxed = rank >= t.maxRank;
+                const facLabel = t.faction === 'human' ? '圣辉' : t.faction === 'beast' ? '兽潮' : '深渊';
+                return (
+                  <div className="row-card" key={t.id}>
+                    <div className="row-card-head">
+                      <div>
+                        <strong style={{ fontSize: 12.5 }}>{t.name}</strong>{' '}
+                        <span style={{ fontSize: 10, color: '#94a3b8' }}>[{facLabel}] Lv.{rank}/{t.maxRank}</span>
+                        <div style={{ fontSize: 11, color: '#cbd5e1' }}>{t.description}</div>
+                      </div>
+                      <button
+                        className="btn-gold"
+                        disabled={maxed || save.essence < cost}
+                        onClick={() => onBuyTalent(t.id)}
+                      >
+                        {maxed ? '已满' : `${cost} 精粹`}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showSaveIo && (
+        <div className="modal-backdrop" onClick={() => setShowSaveIo(false)}>
+          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="row-card-head">
+              <strong style={{ fontSize: 15, color: '#fde68a' }}>存档码导入 / 导出</strong>
+              <button className="btn-ghost" onClick={() => setShowSaveIo(false)}>关闭</button>
+            </div>
+            <textarea
+              rows={4}
+              value={saveCode}
+              onChange={(e) => setSaveCode(e.target.value)}
+              style={{
+                width: '100%', background: '#020617', color: '#e2e8f0', borderRadius: 8,
+                border: '1px solid #334155', padding: 8, fontSize: 11, fontFamily: 'monospace',
+              }}
+            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                className="btn-ghost"
+                onClick={() => { navigator.clipboard?.writeText(saveCode).catch(() => {}); setIoMsg('已复制存档码'); }}
+              >
+                复制
+              </button>
+              <button
+                className="btn-gold"
+                onClick={() => {
+                  const ok = onImportSave(saveCode);
+                  setIoMsg(ok ? '导入成功！' : '存档码格式无效');
+                }}
+              >
+                导入覆盖
+              </button>
+            </div>
+            {ioMsg && <div style={{ fontSize: 11, color: '#fde047' }}>{ioMsg}</div>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

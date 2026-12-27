@@ -1,0 +1,191 @@
+import * as THREE from 'three';
+import { UnitInstance } from '../core/types';
+import { InstantiatedModel, ModelRegistry } from './ModelRegistry';
+
+const SHARED_RING_GEO = new THREE.RingGeometry(0.46, 0.62, 24);
+SHARED_RING_GEO.rotateX(-Math.PI / 2);
+
+const SHARED_AURA_GEO = new THREE.RingGeometry(0.75, 0.88, 28);
+SHARED_AURA_GEO.rotateX(-Math.PI / 2);
+
+const SHARED_HP_BG_GEO = new THREE.PlaneGeometry(1.15, 0.14);
+const SHARED_HP_FG_GEO = new THREE.PlaneGeometry(1.08, 0.09);
+const SHARED_HP_BG_MAT = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.78, depthTest: false });
+
+export class UnitVisual {
+  public uid: number;
+  public root: THREE.Group;
+  private modelWrap: THREE.Group;
+  private model: InstantiatedModel;
+  private modelId: string;
+  private accentColor: string;
+  private currentAnim: string = 'move';
+  private baseEmissives: THREE.Color[] = [];
+  private hpBg: THREE.Mesh;
+  private hpFg: THREE.Mesh;
+  private hpFgMat: THREE.MeshBasicMaterial;
+  private hpBarGroup: THREE.Group;
+  private eliteHalo: THREE.Mesh | null = null;
+  private teamRing: THREE.Mesh;
+  private lastWasReady: boolean;
+
+  constructor(unit: UnitInstance, registry: ModelRegistry, castShadow: boolean) {
+    this.uid = unit.uid;
+    this.modelId = unit.modelId;
+    this.accentColor = unit.accentColor;
+    this.root = new THREE.Group();
+    this.modelWrap = new THREE.Group();
+    this.root.add(this.modelWrap);
+
+    this.lastWasReady = registry.isReady(unit.modelId);
+    this.model = registry.instantiate(unit.modelId, unit.accentColor, castShadow);
+    this.modelWrap.add(this.model.root);
+    this.captureEmissives();
+
+    // Faction ground ring (clear blue ally vs crimson enemy readability on mobile)
+    const ringColor = unit.team === 'ally' ? (unit.isMythic ? 0xfbbf24 : 0x38bdf8) : (unit.isBoss ? 0xff4500 : 0xef4444);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: ringColor,
+      transparent: true,
+      opacity: unit.isBoss || unit.isMythic ? 0.85 : 0.56,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.teamRing = new THREE.Mesh(SHARED_RING_GEO, ringMat);
+    this.teamRing.position.y = 0.04;
+    this.teamRing.scale.setScalar(Math.max(0.9, unit.scale * 0.88));
+    this.root.add(this.teamRing);
+
+    if (unit.isElite || unit.isMythic || unit.isBoss) {
+      const auraMat = new THREE.MeshBasicMaterial({
+        color: unit.isMythic ? 0xfde047 : unit.isBoss ? 0xf97316 : 0xfbbf24,
+        transparent: true,
+        opacity: 0.6,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      this.eliteHalo = new THREE.Mesh(SHARED_AURA_GEO, auraMat);
+      this.eliteHalo.position.y = 0.06;
+      this.eliteHalo.scale.setScalar(unit.scale * 0.95);
+      this.root.add(this.eliteHalo);
+    }
+
+    // Floating crisp world-space HP bar (billboarded to camera)
+    this.hpBarGroup = new THREE.Group();
+    this.hpBg = new THREE.Mesh(SHARED_HP_BG_GEO, SHARED_HP_BG_MAT);
+    this.hpBg.renderOrder = 20;
+    this.hpFgMat = new THREE.MeshBasicMaterial({
+      color: unit.team === 'ally' ? (unit.isElite || unit.isMythic ? 0xfbbf24 : 0x22c55e) : 0xef4444,
+      depthTest: false,
+    });
+    this.hpFg = new THREE.Mesh(SHARED_HP_FG_GEO, this.hpFgMat);
+    this.hpFg.position.z = 0.01;
+    this.hpFg.renderOrder = 21;
+    this.hpBarGroup.add(this.hpBg, this.hpFg);
+    this.hpBarGroup.position.y = unit.y + this.model.height * unit.scale + 0.55;
+    this.root.add(this.hpBarGroup);
+  }
+
+  private captureEmissives(): void {
+    this.baseEmissives = this.model.materials.map((m) => (m.emissive ? m.emissive.clone() : new THREE.Color(0)));
+  }
+
+  private swapIfReady(registry: ModelRegistry, castShadow: boolean): void {
+    if (this.lastWasReady || !registry.isReady(this.modelId)) return;
+    this.lastWasReady = true;
+    this.modelWrap.remove(this.model.root);
+    this.disposeModel();
+    this.model = registry.instantiate(this.modelId, this.accentColor, castShadow);
+    this.modelWrap.add(this.model.root);
+    this.captureEmissives();
+  }
+
+  public update(unit: UnitInstance, registry: ModelRegistry, castShadow: boolean, cameraQuat: THREE.Quaternion, dt: number, elapsed: number): void {
+    this.swapIfReady(registry, castShadow);
+
+    this.root.position.set(unit.x, 0, unit.z);
+    // Rotate via Y-axis ONLY (never negative scale which flips normals/skinning!)
+    const targetYaw = unit.facing >= 0 ? Math.PI / 2 : -Math.PI / 2;
+    this.modelWrap.rotation.y = targetYaw;
+
+    // Gentle hover bob for airborne dragons / wasps / bats
+    const flyBob = unit.y > 0.2 ? Math.sin(elapsed * 3.8 + unit.uid * 1.1) * 0.18 : 0;
+    this.modelWrap.position.y = unit.y + flyBob;
+
+    // Normalize relative visual scale (bold hero readability on Android screens)
+    const relScale = unit.isElite ? 1.56 : unit.isBoss ? 1.48 : unit.isMythic ? 1.42 : Math.max(1.05, Math.min(1.42, unit.scale * 1.15));
+    this.modelWrap.scale.setScalar(relScale);
+
+    // Trigger clip transitions
+    const desired = unit.dead ? 'death' : unit.animState;
+    if (desired !== this.currentAnim) {
+      this.currentAnim = desired;
+      this.playAnim(desired);
+    }
+    for (const mixer of this.model.mixers) {
+      mixer.update(dt);
+    }
+
+    // Hit flash feedback
+    const flash = unit.hitFlashTimer > 0 && !unit.dead;
+    for (let i = 0; i < this.model.materials.length; i++) {
+      const m = this.model.materials[i];
+      if (!m.emissive) continue;
+      if (flash) {
+        m.emissive.setHex(0xffffff);
+        m.emissiveIntensity = 0.85;
+      } else {
+        m.emissive.copy(this.baseEmissives[i]);
+        m.emissiveIntensity = 1.0;
+      }
+    }
+
+    if (this.eliteHalo) {
+      this.eliteHalo.rotation.z += dt * 1.8;
+    }
+
+    // HP bar visibility & billboard
+    const hpRatio = Math.max(0, Math.min(1, unit.hp / Math.max(1, unit.maxHp)));
+    const showHp = !unit.dead && (hpRatio < 0.99 || unit.isElite || unit.isMythic || unit.isBoss);
+    this.hpBarGroup.visible = showHp;
+    if (showHp) {
+      this.hpBarGroup.position.y = unit.y + flyBob + this.model.height * relScale + 0.45;
+      this.hpBarGroup.quaternion.copy(cameraQuat);
+      this.hpFg.scale.x = Math.max(0.01, hpRatio);
+      this.hpFg.position.x = -0.54 * (1 - hpRatio);
+    }
+
+    // Death sink animation
+    if (unit.dead) {
+      this.teamRing.visible = false;
+      if (this.eliteHalo) this.eliteHalo.visible = false;
+      if (unit.deathTimer > 0.45) {
+        this.modelWrap.position.y -= (unit.deathTimer - 0.45) * 1.5;
+      }
+    }
+  }
+
+  private playAnim(slot: string): void {
+    const actions = this.model.clips[slot] ?? (slot === 'move' ? this.model.clips['idle'] : undefined);
+    if (!actions || actions.length === 0) return;
+    for (const [k, list] of Object.entries(this.model.clips)) {
+      if (k === slot) continue;
+      for (const a of list) a.fadeOut(0.14);
+    }
+    for (const a of actions) {
+      a.reset().fadeIn(0.12).play();
+    }
+  }
+
+  private disposeModel(): void {
+    for (const m of this.model.materials) m.dispose();
+  }
+
+  public dispose(): void {
+    this.disposeModel();
+    (this.teamRing.material as THREE.Material).dispose();
+    if (this.eliteHalo) (this.eliteHalo.material as THREE.Material).dispose();
+    this.hpFgMat.dispose();
+  }
+}

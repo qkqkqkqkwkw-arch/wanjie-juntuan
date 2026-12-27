@@ -1,0 +1,632 @@
+import * as THREE from 'three';
+import { ALLY_CASTLE_X, BattleEngine, ENEMY_CASTLE_X } from '../core/battleEngine';
+import { CameraMode, QualityTier, StageDefinition } from '../core/types';
+import { ModelRegistry } from './ModelRegistry';
+import { UnitVisual } from './UnitVisual';
+import { VfxManager } from './VfxManager';
+import { AudioManager } from './AudioManager';
+
+export interface FloatingTextScreen {
+  id: number;
+  x: number; // px
+  y: number; // px
+  text: string;
+  color: string;
+  scale: number;
+  opacity: number;
+}
+
+interface FloatingWorldItem {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  text: string;
+  color: string;
+  scale: number;
+  t: number;
+  dur: number;
+}
+
+export class BattleScene {
+  private container: HTMLElement;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private registry: ModelRegistry;
+  private vfx: VfxManager;
+  public audio: AudioManager;
+
+  private sunLight: THREE.DirectionalLight;
+  private skyMat: THREE.ShaderMaterial | null = null;
+  private allyCastleGroup = new THREE.Group();
+  private enemyCastleGroup = new THREE.Group();
+  private visuals = new Map<number, UnitVisual>();
+  private floaters: FloatingWorldItem[] = [];
+  private floaterSeq = 1;
+
+  public cameraMode: CameraMode = 'follow';
+  private manualPanX = 0;
+  private userZoom = 1.0;
+  private currentFocusX = 0;
+  private shakeAmp = 0;
+  private quality: QualityTier = 'medium';
+  private elapsed = 0;
+
+  private raycaster = new THREE.Raycaster();
+  private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private pointerDownX = 0;
+  private pointerMoved = false;
+  private isDragging = false;
+  private activePointers = new Map<number, { x: number; y: number }>();
+  private lastPinchDist = 0;
+
+  private onTapGround?: (worldX: number, worldZ: number) => void;
+  private onFloaters?: (items: FloatingTextScreen[]) => void;
+
+  constructor(
+    container: HTMLElement,
+    registry: ModelRegistry,
+    audio: AudioManager,
+    opts?: {
+      quality?: QualityTier;
+      onTapGround?: (wx: number, wz: number) => void;
+      onFloaters?: (items: FloatingTextScreen[]) => void;
+    },
+  ) {
+    this.container = container;
+    this.registry = registry;
+    this.audio = audio;
+    this.quality = opts?.quality ?? 'medium';
+    this.onTapGround = opts?.onTapGround;
+    this.onFloaters = opts?.onFloaters;
+
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2('#1f2a44', 0.0115);
+
+    const w = Math.max(1, container.clientWidth);
+    const h = Math.max(1, container.clientHeight);
+    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 220);
+    this.camera.position.set(0, 16, 28);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: this.quality !== 'low', powerPreference: 'high-performance' });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.shadowMap.enabled = this.quality !== 'low';
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setSize(w, h);
+    container.appendChild(this.renderer.domElement);
+
+    // 3-point epic twilight lighting
+    const hemi = new THREE.HemisphereLight('#c7d9f8', '#42352b', 1.05);
+    this.scene.add(hemi);
+
+    this.sunLight = new THREE.DirectionalLight('#ffe4b8', 2.15);
+    this.sunLight.position.set(-18, 34, 24);
+    this.sunLight.castShadow = this.quality !== 'low';
+    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.camera.left = -38;
+    this.sunLight.shadow.camera.right = 38;
+    this.sunLight.shadow.camera.top = 18;
+    this.sunLight.shadow.camera.bottom = -18;
+    this.sunLight.shadow.camera.near = 4;
+    this.sunLight.shadow.camera.far = 90;
+    this.sunLight.shadow.bias = -0.0005;
+    this.scene.add(this.sunLight);
+    this.applyQuality(this.quality);
+
+    const rim = new THREE.DirectionalLight('#60a5fa', 0.72);
+    rim.position.set(22, 16, -24);
+    this.scene.add(rim);
+
+    this.buildSkyAndEnvironment();
+    this.vfx = new VfxManager(this.scene, this.registry);
+    this.bindInputEvents();
+  }
+
+  private makeRoadTexture(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#5a4f42';
+    ctx.fillRect(0, 0, c.width, c.height);
+    // Subtle worn stone slabs
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 16; col++) {
+        const offset = (row % 2) * 16;
+        const shade = 78 + Math.floor(Math.random() * 24);
+        ctx.fillStyle = `rgb(${shade + 8}, ${shade}, ${shade - 10})`;
+        ctx.fillRect((col * 32 + offset) % 512 + 2, row * 32 + 2, 28, 28);
+      }
+    }
+    // Center gilded battle lane stripe
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+    ctx.fillRect(0, 58, 512, 12);
+    // Soft darkened curbs
+    ctx.fillStyle = 'rgba(20, 16, 12, 0.45)';
+    ctx.fillRect(0, 0, 512, 8);
+    ctx.fillRect(0, 120, 512, 8);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.repeat.set(5, 1);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  private makeGrassTexture(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#31442c';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 650; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const r = 4 + Math.random() * 14;
+      ctx.fillStyle = Math.random() < 0.5 ? 'rgba(62, 88, 50, 0.28)' : 'rgba(38, 54, 34, 0.35)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(14, 10);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  private buildSkyAndEnvironment(): void {
+    // Twilight gradient sky dome shader
+    const skyGeo = new THREE.SphereGeometry(160, 24, 16);
+    this.skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        topColor: { value: new THREE.Color('#192a46') },
+        horizonColor: { value: new THREE.Color('#d98a5f') },
+      },
+      vertexShader: `
+        varying vec3 vPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 horizonColor;
+        varying vec3 vPos;
+        void main() {
+          float h = normalize(vPos).y;
+          float t = clamp(pow(max(h, 0.0), 0.55), 0.0, 1.0);
+          vec3 col = mix(horizonColor, topColor, t);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    this.scene.add(new THREE.Mesh(skyGeo, this.skyMat));
+
+    // Sun glow disc with soft outer atmospheric halo positioned off-left away from enemy tower
+    const sunHalo = new THREE.Mesh(
+      new THREE.CircleGeometry(18, 28),
+      new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.14, fog: false }),
+    );
+    sunHalo.position.set(-28, 22, -110);
+    this.scene.add(sunHalo);
+
+    const sunDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(9, 24),
+      new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.56, fog: false }),
+    );
+    sunDisc.position.set(-28, 22, -108);
+    this.scene.add(sunDisc);
+
+    // Wide battlefield valley seamlessly dissolving into horizon fog
+    const groundMat = new THREE.MeshStandardMaterial({
+      map: this.makeGrassTexture(),
+      roughness: 0.94,
+      metalness: 0.03,
+    });
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 180), groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.02;
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: this.makeRoadTexture(),
+      roughness: 0.88,
+      metalness: 0.06,
+    });
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(72, 11.4), roadMat);
+    road.rotation.x = -Math.PI / 2;
+    road.position.y = 0.01;
+    road.receiveShadow = true;
+    this.scene.add(road);
+
+    // Subtle stone lane borders & center skirmish emblem
+    const trimMat = new THREE.MeshStandardMaterial({ color: '#7a6c56', roughness: 0.82 });
+    for (const zOff of [-5.8, 5.8]) {
+      const border = new THREE.Mesh(new THREE.BoxGeometry(70, 0.24, 0.48), trimMat);
+      border.position.set(0, 0.08, zOff);
+      border.receiveShadow = true;
+      this.scene.add(border);
+    }
+
+    // Four medieval stone torch pillars lining the north road curb for depth and warmth
+    const pillarMat = new THREE.MeshStandardMaterial({ color: '#57534e', roughness: 0.85, metalness: 0.1 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: '#fb923c' });
+    const flameGlowMat = new THREE.MeshBasicMaterial({
+      color: '#f59e0b',
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    for (const tx of [-18, -6, 6, 18]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.0, 6), pillarMat);
+      post.position.set(tx, 1.0, -6.2);
+      post.castShadow = true;
+      this.scene.add(post);
+      const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.22, 0.28, 6), pillarMat);
+      brazier.position.set(tx, 2.06, -6.2);
+      this.scene.add(brazier);
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), flameMat);
+      flame.position.set(tx, 2.34, -6.2);
+      this.scene.add(flame);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), flameGlowMat);
+      halo.position.set(tx, 2.34, -6.2);
+      this.scene.add(halo);
+    }
+
+    const midLine = new THREE.Mesh(
+      new THREE.RingGeometry(2.1, 2.55, 32),
+      new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.34, side: THREE.DoubleSide }),
+    );
+    midLine.rotation.x = -Math.PI / 2;
+    midLine.position.y = 0.025;
+    this.scene.add(midLine);
+
+    this.allyCastleGroup.position.set(ALLY_CASTLE_X - 2.3, 0, 0);
+    this.enemyCastleGroup.position.set(ENEMY_CASTLE_X + 2.0, 0, 0);
+    this.scene.add(this.allyCastleGroup, this.enemyCastleGroup);
+    this.rebuildProps();
+  }
+
+  public rebuildProps(): void {
+    // Clear old fortresses & reload once manifest GLBs are ready
+    this.allyCastleGroup.clear();
+    this.enemyCastleGroup.clear();
+    const allyFort = this.registry.instantiate('fortress_ally', '#3b82f6', this.quality !== 'low');
+    allyFort.root.rotation.y = Math.PI / 2;
+    allyFort.root.scale.setScalar(0.95);
+    this.allyCastleGroup.add(allyFort.root);
+
+    const enemyFort = this.registry.instantiate('fortress_enemy', '#dc2626', this.quality !== 'low');
+    enemyFort.root.rotation.y = -Math.PI / 2;
+    enemyFort.root.scale.setScalar(1.08);
+    this.enemyCastleGroup.add(enemyFort.root);
+
+    // Distant scenic silhouettes kept strictly off the battle road and out of foreground camera sightlines
+    const oldEnv = this.scene.getObjectByName('scenic_props');
+    if (oldEnv) this.scene.remove(oldEnv);
+    const props = new THREE.Group();
+    props.name = 'scenic_props';
+
+    // Distant low-poly cool-violet mountain ridge silhouette eliminating flat-top stumps
+    const peakMat = new THREE.MeshStandardMaterial({ color: '#3b3f54', roughness: 0.96, metalness: 0.04 });
+    const peakDefs: [number, number, number, number][] = [
+      [-58, -72, 22, 24], [-34, -76, 19, 28], [-12, -74, 24, 22],
+      [14, -78, 26, 30], [38, -74, 21, 25], [62, -70, 23, 22],
+    ];
+    for (const [px, pz, rad, h] of peakDefs) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), peakMat);
+      cone.position.set(px, h * 0.42, pz);
+      cone.rotation.y = px * 0.07;
+      props.add(cone);
+    }
+
+    const mtnCoords = [
+      [-48, -50, 1.35], [-18, -56, 1.5], [16, -54, 1.4], [48, -50, 1.3],
+    ];
+    for (const [x, z, s] of mtnCoords) {
+      const m = this.registry.instantiate('mountain', '#475569', false);
+      m.root.position.set(x, -0.8, z);
+      m.root.scale.set(s * 2.6, s * 0.5, s * 1.5);
+      props.add(m.root);
+    }
+
+    // Pine treeline cleanly behind the northern road curb
+    const pineCoords = [
+      [-28, -11.5, 1.05], [-19, -12.5, 1.15], [-9, -12.0, 1.0], [2, -13.0, 1.15], [13, -12.0, 1.0], [24, -11.5, 1.05],
+      [-31, -9.0, 0.85], [31, -9.2, 0.85],
+    ];
+    for (const [x, z, s] of pineCoords) {
+      const p = this.registry.instantiate('pine_group', '#166534', false);
+      p.root.position.set(x, 0, z);
+      p.root.scale.setScalar(s);
+      props.add(p.root);
+    }
+
+    // Subtle decorative pebbles strictly outside road curbs (|z| >= 7.6)
+    const rockCoords = [
+      [-22, -7.8], [-11, -7.6], [4, -7.9], [16, -7.7], [26, -7.8],
+      [-24, 7.9], [24, 8.0],
+    ];
+    for (const [x, z] of rockCoords) {
+      const r = this.registry.instantiate('rock_group', '#64748b', false);
+      r.root.position.set(x, 0, z);
+      r.root.scale.setScalar(1.0);
+      props.add(r.root);
+    }
+
+    this.scene.add(props);
+  }
+
+  public applyStageTheme(stage: StageDefinition): void {
+    if (this.skyMat) {
+      this.skyMat.uniforms.topColor.value.set(stage.skyTopColor);
+      this.skyMat.uniforms.horizonColor.value.set(stage.horizonColor);
+    }
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.set(stage.horizonColor).lerp(new THREE.Color('#0f172a'), 0.62);
+    }
+    this.sunLight.color.set(stage.ambientColor).lerp(new THREE.Color('#fff5dd'), 0.6);
+  }
+
+  public applyQuality(q: QualityTier): void {
+    this.quality = q;
+    const dpr = q === 'high' ? Math.min(window.devicePixelRatio, 2) : q === 'medium' ? Math.min(window.devicePixelRatio, 1.5) : 1;
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.shadowMap.enabled = q !== 'low';
+    this.sunLight.castShadow = q !== 'low';
+    const shadowSize = q === 'high' ? 2048 : 1024;
+    if (this.sunLight.shadow.mapSize.x !== shadowSize) {
+      this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+      if (this.sunLight.shadow.map) {
+        this.sunLight.shadow.map.dispose();
+        this.sunLight.shadow.map = null;
+      }
+    }
+  }
+
+  private bindInputEvents(): void {
+    const dom = this.renderer.domElement;
+    dom.style.touchAction = 'none';
+
+    dom.addEventListener('pointerdown', (e) => {
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.activePointers.size === 1) {
+        this.isDragging = true;
+        this.pointerDownX = e.clientX;
+        this.pointerMoved = false;
+      } else if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values());
+        this.lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    });
+
+    dom.addEventListener('pointermove', (e) => {
+      if (!this.activePointers.has(e.pointerId)) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values());
+        const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (this.lastPinchDist > 0) {
+          this.userZoom = Math.max(0.68, Math.min(1.55, this.userZoom * (this.lastPinchDist / Math.max(10, d))));
+        }
+        this.lastPinchDist = d;
+        this.pointerMoved = true;
+        return;
+      }
+
+      if (this.isDragging) {
+        const dx = e.clientX - this.pointerDownX;
+        if (Math.abs(dx) > 6) this.pointerMoved = true;
+        this.pointerDownX = e.clientX;
+        this.manualPanX = Math.max(-24, Math.min(24, this.manualPanX - dx * 0.065));
+      }
+    });
+
+    const onUp = (e: PointerEvent) => {
+      const wasClick = this.activePointers.size === 1 && !this.pointerMoved;
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size < 2) this.lastPinchDist = 0;
+      if (this.activePointers.size === 0) this.isDragging = false;
+
+      if (wasClick && this.onTapGround) {
+        const rect = dom.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+        const hit = new THREE.Vector3();
+        if (this.raycaster.ray.intersectPlane(this.groundPlane, hit)) {
+          this.onTapGround(hit.x, hit.z);
+        }
+      }
+    };
+    dom.addEventListener('pointerup', onUp);
+    dom.addEventListener('pointercancel', onUp);
+    dom.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.userZoom = Math.max(0.68, Math.min(1.55, this.userZoom + Math.sign(e.deltaY) * 0.08));
+    }, { passive: false });
+  }
+
+  public setCameraMode(mode: CameraMode): void {
+    this.cameraMode = mode;
+    this.manualPanX = 0;
+  }
+
+  public resize(): void {
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  }
+
+  public sync(engine: BattleEngine, dt: number): void {
+    this.elapsed += dt;
+
+    // Drain simulation events into VFX, SFX, shake, and floating text
+    const events = engine.drainEvents();
+    for (const ev of events) {
+      if (ev.kind === 'sfx') {
+        this.audio.play(ev.sound);
+      } else if (ev.kind === 'shake') {
+        this.shakeAmp = Math.max(this.shakeAmp, ev.intensity);
+      } else if (ev.kind === 'damage') {
+        if (this.floaters.length < 48) {
+          const color = ev.isBurn ? '#fb923c' : ev.isCrit ? '#fde047' : ev.damageType === 'magic' ? '#7dd3fc' : ev.damageType === 'true' ? '#ffffff' : ev.damageType === 'siege' ? '#fdba74' : '#f1f5f9';
+          this.floaters.push({
+            id: this.floaterSeq++,
+            x: ev.x + (Math.random() - 0.5) * 0.6,
+            y: ev.y,
+            z: ev.z,
+            text: ev.isCrit ? `${ev.amount}!` : `${ev.amount}`,
+            color,
+            scale: ev.isCrit ? 1.32 : 0.92,
+            t: 0,
+            dur: ev.isCrit ? 0.9 : 0.62,
+          });
+        }
+      } else if (ev.kind === 'heal') {
+        if (this.floaters.length < 48) {
+          this.floaters.push({
+            id: this.floaterSeq++,
+            x: ev.x, y: ev.y, z: ev.z,
+            text: `+${ev.amount}`,
+            color: '#4ade80',
+            scale: 0.92,
+            t: 0, dur: 0.68,
+          });
+        }
+      } else if (ev.kind === 'text') {
+        this.floaters.push({
+          id: this.floaterSeq++,
+          x: ev.x, y: ev.y, z: ev.z,
+          text: ev.text, color: ev.color,
+          scale: 1.15, t: 0, dur: 1.2,
+        });
+      } else {
+        this.vfx.handleEvent(ev);
+      }
+    }
+
+    // Castle subtle hit wobble when low HP
+    const allyRatio = engine.allyCastleHp / Math.max(1, engine.allyCastleMaxHp);
+    const enemyRatio = engine.enemyCastleHp / Math.max(1, engine.enemyCastleMaxHp);
+    this.allyCastleGroup.rotation.z = allyRatio < 0.35 ? Math.sin(this.elapsed * 9) * 0.015 : 0;
+    this.enemyCastleGroup.rotation.z = enemyRatio < 0.35 ? Math.sin(this.elapsed * 9.5) * 0.015 : 0;
+
+    // Camera framing adapting cleanly to portrait mobile vs landscape desktop
+    const isPortrait = this.camera.aspect < 0.95;
+    let targetX = 0;
+    if (this.cameraMode === 'follow') {
+      const alive = engine.units.filter((u) => !u.dead);
+      if (alive.length > 0) {
+        const allyMax = alive.filter((u) => u.team === 'ally').reduce((m, u) => Math.max(m, u.x), ALLY_CASTLE_X + 4);
+        const enemyMin = alive.filter((u) => u.team === 'enemy').reduce((m, u) => Math.min(m, u.x), ENEMY_CASTLE_X - 4);
+        targetX = Math.max(-18, Math.min(18, (allyMax + enemyMin) * 0.5));
+      }
+    } else if (this.cameraMode === 'hero') {
+      const best = engine.units
+        .filter((u) => u.team === 'ally' && !u.dead)
+        .sort((a, b) => Number(b.isMythic) - Number(a.isMythic) || b.maxHp - a.maxHp)[0];
+      targetX = best ? best.x : 0;
+    }
+    targetX = Math.max(-22, Math.min(22, targetX + this.manualPanX));
+    this.currentFocusX += (targetX - this.currentFocusX) * Math.min(1, dt * 4.2);
+
+    const baseDist = this.cameraMode === 'overview' ? (isPortrait ? 44 : 29) : this.cameraMode === 'hero' ? (isPortrait ? 18 : 13) : (isPortrait ? 24 : 18.5);
+    const dist = baseDist * this.userZoom;
+    const baseHeight = this.cameraMode === 'overview' ? (isPortrait ? 20 : 15.5) : this.cameraMode === 'hero' ? 6.8 : (isPortrait ? 9.6 : 8.5);
+    const height = baseHeight * this.userZoom;
+
+    const shakeX = this.shakeAmp > 0.01 ? (Math.random() - 0.5) * this.shakeAmp * 1.4 : 0;
+    const shakeY = this.shakeAmp > 0.01 ? (Math.random() - 0.5) * this.shakeAmp * 1.1 : 0;
+    this.shakeAmp *= Math.max(0, 1 - dt * 5.2);
+
+    this.camera.position.set(this.currentFocusX + shakeX, height + shakeY, dist);
+    this.camera.lookAt(this.currentFocusX, this.cameraMode === 'hero' ? 1.6 : 1.0, 0);
+
+    // Sync unit visuals
+    const seen = new Set<number>();
+    const castShadow = this.quality !== 'low';
+    for (const u of engine.units) {
+      seen.add(u.uid);
+      let vis = this.visuals.get(u.uid);
+      if (!vis) {
+        vis = new UnitVisual(u, this.registry, castShadow);
+        this.scene.add(vis.root);
+        this.visuals.set(u.uid, vis);
+      }
+      vis.update(u, this.registry, castShadow, this.camera.quaternion, dt, this.elapsed);
+    }
+    for (const [uid, vis] of this.visuals.entries()) {
+      if (!seen.has(uid)) {
+        this.scene.remove(vis.root);
+        vis.dispose();
+        this.visuals.delete(uid);
+      }
+    }
+
+    this.vfx.syncDrops(engine.drops, dt, this.elapsed);
+    this.vfx.update(dt);
+
+    // Project floating damage numbers to screen CSS pixels
+    const rect = this.container.getBoundingClientRect();
+    const proj: FloatingTextScreen[] = [];
+    const tmp = new THREE.Vector3();
+    for (let i = this.floaters.length - 1; i >= 0; i--) {
+      const fl = this.floaters[i];
+      fl.t += dt;
+      if (fl.t >= fl.dur) {
+        this.floaters.splice(i, 1);
+        continue;
+      }
+      const p = fl.t / fl.dur;
+      tmp.set(fl.x, fl.y + p * 1.65, fl.z).project(this.camera);
+      if (tmp.z < 1) {
+        proj.push({
+          id: fl.id,
+          x: (tmp.x * 0.5 + 0.5) * rect.width,
+          y: (-tmp.y * 0.5 + 0.5) * rect.height,
+          text: fl.text,
+          color: fl.color,
+          scale: fl.scale * (p < 0.15 ? 1.15 : 1.0),
+          opacity: 1 - Math.pow(p, 1.8),
+        });
+      }
+    }
+    this.onFloaters?.(proj);
+
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  public clearUnits(): void {
+    for (const vis of this.visuals.values()) {
+      this.scene.remove(vis.root);
+      vis.dispose();
+    }
+    this.visuals.clear();
+    this.vfx.clearAll();
+    this.floaters = [];
+  }
+
+  public dispose(): void {
+    this.clearUnits();
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode) {
+      this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+    }
+  }
+}

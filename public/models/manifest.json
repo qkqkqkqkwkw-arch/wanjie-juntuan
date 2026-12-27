@@ -1,0 +1,585 @@
+{
+  "version": 1,
+  "models": {
+    "iron_infantry": {
+      "file": "iron_infantry.glb",
+      "bytes": 524172,
+      "tris": 6952,
+      "rawHeight": 2.4534,
+      "rawWidth": 1.7891,
+      "rawDepth": 2.6897,
+      "groundMinY": -0.0009,
+      "targetHeight": 1.92,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "kaykit_adventurers/Knight.glb",
+      "note": "KayKit Knight forged into steel-blue Iron Infantry"
+    },
+    "paladin": {
+      "file": "paladin.glb",
+      "bytes": 524056,
+      "tris": 6952,
+      "rawHeight": 2.4534,
+      "rawWidth": 1.7891,
+      "rawDepth": 2.6897,
+      "groundMinY": -0.0009,
+      "targetHeight": 2.15,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "kaykit_adventurers/Knight.glb",
+      "note": "KayKit Knight trimmed to 4 combat actions"
+    },
+    "barbarian": {
+      "file": "barbarian.glb",
+      "bytes": 476860,
+      "tris": 6543,
+      "rawHeight": 2.3845,
+      "rawWidth": 1.6565,
+      "rawDepth": 1.945,
+      "groundMinY": -0.0008,
+      "targetHeight": 2.0,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "kaykit_adventurers/Barbarian.glb",
+      "note": "KayKit Barbarian trimmed to 4 combat actions"
+    },
+    "archmage": {
+      "file": "archmage.glb",
+      "bytes": 455096,
+      "tris": 5683,
+      "rawHeight": 2.7025,
+      "rawWidth": 2.1026,
+      "rawDepth": 2.3701,
+      "groundMinY": -0.0009,
+      "targetHeight": 2.0,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "kaykit_adventurers/Mage.glb",
+      "note": "KayKit Mage trimmed to 4 combat actions"
+    },
+    "ranger": {
+      "file": "ranger.glb",
+      "bytes": 480220,
+      "tris": 6377,
+      "rawHeight": 2.5906,
+      "rawWidth": 1.8693,
+      "rawDepth": 1.5727,
+      "groundMinY": -0.4177,
+      "targetHeight": 1.9,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "kaykit_adventurers/Rogue.glb",
+      "note": "KayKit Rogue trimmed to 4 combat actions"
+    },
+    "skeleton_guard": {
+      "file": "skeleton_guard.glb",
+      "bytes": 532256,
+      "tris": 5934,
+      "rawHeight": 2.6459,
+      "rawWidth": 1.5175,
+      "rawDepth": 1.4843,
+      "groundMinY": -0.0007,
+      "targetHeight": 1.98,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "kaykit_skeletons/Skeleton_Warrior.glb",
+      "note": "KayKit Skeleton Warrior trimmed to 4 actions"
+    },
+    "skeleton_archer": {
+      "file": "skeleton_archer.glb",
+      "bytes": 496420,
+      "tris": 5278,
+      "rawHeight": 2.3098,
+      "rawWidth": 1.356,
+      "rawDepth": 1.1709,
+      "groundMinY": -0.0007,
+      "targetHeight": 1.88,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "kaykit_skeletons/Skeleton_Rogue.glb",
+      "note": "KayKit Skeleton Rogue trimmed to 4 actions"
+    },
+    "necromancer": {
+      "file": "necromancer.glb",
+      "bytes": 427544,
+      "tris": 4588,
+      "rawHeight": 2.6566,
+      "rawWidth": 1.7991,
+      "rawDepth": 1.7855,
+      "groundMinY": -0.0004,
+      "targetHeight": 2.02,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "kaykit_skeletons/Skeleton_Mage.glb",
+      "note": "KayKit Skeleton Mage trimmed to 4 actions"
+    },
+    "skeleton_minion": {
+      "file": "skeleton_minion.glb",
+      "bytes": 481348,
+      "tris": 5288,
+      "rawHeight": 2.1446,
+      "rawWidth": 1.3485,
+      "rawDepth": 0.9782,
+      "groundMinY": -0.0004,
+      "targetHeight": 1.55,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "kaykit_skeletons/Skeleton_Minion.glb",
+      "note": "KayKit Skeleton Minion trimmed to 4 actions"
+    },
+    "war_bull": {
+      "file": "war_bull.glb",
+      "bytes": 346320,
+      "tris": 2418,
+      "rawHeight": 4.5868,
+      "rawWidth": 2.5086,
+      "rawDepth": 8.0588,
+      "groundMinY": -0.0555,
+      "targetHeight": 1.95,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "animals_pack/Bull.glb",
+      "note": "Quaternius Bull trimmed to 4 actions"
+    },
+    "demon_bull": {
+      "file": "demon_bull.glb",
+      "bytes": 346720,
+      "tris": 2418,
+      "rawHeight": 4.5868,
+      "rawWidth": 2.5086,
+      "rawDepth": 8.0588,
+      "groundMinY": -0.0555,
+      "targetHeight": 2.25,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "animals_pack/Bull.glb",
+      "note": "Quaternius Bull forged into molten Demon Bull"
+    },
+    "horse_white": {
+      "file": "horse_white.glb",
+      "bytes": 335784,
+      "tris": 2182,
+      "rawHeight": 4.8319,
+      "rawWidth": 1.3068,
+      "rawDepth": 5.6559,
+      "groundMinY": -0.0112,
+      "targetHeight": 2.05,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "animals_pack/Horse_White.glb",
+      "note": "Quaternius White Horse mount"
+    },
+    "horse_dark": {
+      "file": "horse_dark.glb",
+      "bytes": 336648,
+      "tris": 2182,
+      "rawHeight": 4.8388,
+      "rawWidth": 1.3513,
+      "rawDepth": 5.6753,
+      "groundMinY": -0.0112,
+      "targetHeight": 2.08,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "animals_pack/Horse.glb",
+      "note": "Quaternius Horse forged into Hell Knight steed"
+    },
+    "wolf": {
+      "file": "wolf.glb",
+      "bytes": 326500,
+      "tris": 1962,
+      "rawHeight": 2.6745,
+      "rawWidth": 1.056,
+      "rawDepth": 5.0927,
+      "groundMinY": -0.01,
+      "targetHeight": 1.4,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "animals_pack/Wolf.glb",
+      "note": "Quaternius Wolf mount"
+    },
+    "behemoth": {
+      "file": "behemoth.glb",
+      "bytes": 272060,
+      "tris": 1820,
+      "rawHeight": 15.2449,
+      "rawWidth": 7.9578,
+      "rawDepth": 29.8085,
+      "groundMinY": -0.0038,
+      "targetHeight": 3.3,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "dinosaurs_pack/Trex.glb",
+      "note": "Quaternius T-Rex as Ancient Behemoth"
+    },
+    "triceratops": {
+      "file": "triceratops.glb",
+      "bytes": 217556,
+      "tris": 1332,
+      "rawHeight": 8.9607,
+      "rawWidth": 5.8479,
+      "rawDepth": 20.8397,
+      "groundMinY": -0.1028,
+      "targetHeight": 2.45,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "dinosaurs_pack/Triceratops.glb",
+      "note": "Quaternius Triceratops siege tank"
+    },
+    "raptor": {
+      "file": "raptor.glb",
+      "bytes": 206940,
+      "tris": 1248,
+      "rawHeight": 6.3077,
+      "rawWidth": 2.635,
+      "rawDepth": 12.5486,
+      "groundMinY": -0.0529,
+      "targetHeight": 1.9,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "dinosaurs_pack/Velociraptor.glb",
+      "note": "Quaternius Velociraptor"
+    },
+    "spider": {
+      "file": "spider.glb",
+      "bytes": 399500,
+      "tris": 2712,
+      "rawHeight": 1.9304,
+      "rawWidth": 5.9123,
+      "rawDepth": 5.0269,
+      "groundMinY": -0.0006,
+      "targetHeight": 1.25,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "easy_enemies_pack/Spider.glb",
+      "note": "Quaternius Spider"
+    },
+    "wasp": {
+      "file": "wasp.glb",
+      "bytes": 422988,
+      "tris": 3734,
+      "rawHeight": 3.5454,
+      "rawWidth": 3.7572,
+      "rawDepth": 2.4885,
+      "groundMinY": 0.0,
+      "targetHeight": 1.55,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "easy_enemies_pack/Wasp.glb",
+      "note": "Quaternius Wasp"
+    },
+    "bat": {
+      "file": "bat.glb",
+      "bytes": 270260,
+      "tris": 1046,
+      "rawHeight": 4.0781,
+      "rawWidth": 2.7332,
+      "rawDepth": 4.3139,
+      "groundMinY": 0.4278,
+      "targetHeight": 1.4,
+      "actions": [
+        "idle",
+        "attack",
+        "death"
+      ],
+      "source": "quaternius_monsters/Bat.glb",
+      "note": "Quaternius Bat"
+    },
+    "slime": {
+      "file": "slime.glb",
+      "bytes": 202732,
+      "tris": 1440,
+      "rawHeight": 1.948,
+      "rawWidth": 2.5127,
+      "rawDepth": 3.0618,
+      "groundMinY": -0.0143,
+      "targetHeight": 1.25,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "quaternius_monsters/Slime.glb",
+      "note": "Quaternius Slime"
+    },
+    "holy_dragon": {
+      "file": "holy_dragon.glb",
+      "bytes": 285320,
+      "tris": 1344,
+      "rawHeight": 3.8524,
+      "rawWidth": 3.4097,
+      "rawDepth": 4.1312,
+      "groundMinY": 0.1299,
+      "targetHeight": 3.25,
+      "actions": [
+        "idle",
+        "attack",
+        "death"
+      ],
+      "source": "quaternius_monsters/Dragon.glb",
+      "note": "Quaternius Dragon forged into ivory-gold Holy Dragon"
+    },
+    "abyss_dragon": {
+      "file": "abyss_dragon.glb",
+      "bytes": 285396,
+      "tris": 1344,
+      "rawHeight": 3.8524,
+      "rawWidth": 3.4097,
+      "rawDepth": 4.1312,
+      "groundMinY": 0.1299,
+      "targetHeight": 3.35,
+      "actions": [
+        "idle",
+        "attack",
+        "death"
+      ],
+      "source": "quaternius_monsters/Dragon.glb",
+      "note": "Quaternius Dragon forged into obsidian-lava Abyss Dragon"
+    },
+    "calamity_dragon": {
+      "file": "calamity_dragon.glb",
+      "bytes": 285528,
+      "tris": 1344,
+      "rawHeight": 3.8524,
+      "rawWidth": 3.4097,
+      "rawDepth": 4.1312,
+      "groundMinY": 0.1299,
+      "targetHeight": 3.85,
+      "actions": [
+        "idle",
+        "attack",
+        "death"
+      ],
+      "source": "quaternius_monsters/Dragon.glb",
+      "note": "Quaternius Dragon forged into dual-element Calamity Dragon"
+    },
+    "fortress_ally": {
+      "file": "fortress_ally.glb",
+      "bytes": 397632,
+      "tris": 11830,
+      "rawHeight": 1.2762,
+      "rawWidth": 1.8077,
+      "rawDepth": 1.7559,
+      "groundMinY": -0.0075,
+      "targetHeight": 5.2,
+      "actions": [],
+      "source": "real_time_strategy_pack/TownCenter_SecondAge_Level3.glb",
+      "note": "Quaternius TownCenter forged into Royal Blue-Gold Fortress"
+    },
+    "fortress_enemy": {
+      "file": "fortress_enemy.glb",
+      "bytes": 205788,
+      "tris": 3336,
+      "rawHeight": 1.9483,
+      "rawWidth": 1.396,
+      "rawDepth": 1.4287,
+      "groundMinY": -0.0883,
+      "targetHeight": 6.0,
+      "actions": [],
+      "source": "real_time_strategy_pack/WatchTower_SecondAge_Level3.glb",
+      "note": "Quaternius WatchTower forged into Obsidian Abyss Citadel"
+    },
+    "mountain": {
+      "file": "mountain.glb",
+      "bytes": 46192,
+      "tris": 628,
+      "rawHeight": 1.9108,
+      "rawWidth": 1.0788,
+      "rawDepth": 1.1033,
+      "groundMinY": -0.0076,
+      "targetHeight": 11.5,
+      "actions": [],
+      "source": "real_time_strategy_pack/MountainLarge_Single.glb",
+      "note": "Background mountain"
+    },
+    "pine_group": {
+      "file": "pine_group.glb",
+      "bytes": 98912,
+      "tris": 3666,
+      "rawHeight": 0.7759,
+      "rawWidth": 1.7564,
+      "rawDepth": 1.6938,
+      "groundMinY": -0.0038,
+      "targetHeight": 3.6,
+      "actions": [],
+      "source": "real_time_strategy_pack/Resource_PineTree_Group.glb",
+      "note": "Background pine cluster"
+    },
+    "rock_group": {
+      "file": "rock_group.glb",
+      "bytes": 41304,
+      "tris": 868,
+      "rawHeight": 0.1198,
+      "rawWidth": 1.3015,
+      "rawDepth": 1.545,
+      "groundMinY": -0.0165,
+      "targetHeight": 0.48,
+      "actions": [],
+      "source": "real_time_strategy_pack/Rock_Group.glb",
+      "note": "Small pebble/rock accent group"
+    },
+    "drop_gold": {
+      "file": "drop_gold.glb",
+      "bytes": 24848,
+      "tris": 452,
+      "rawHeight": 0.7376,
+      "rawWidth": 0.7367,
+      "rawDepth": 0.2011,
+      "groundMinY": -0.3688,
+      "targetHeight": 0.72,
+      "actions": [],
+      "source": "rpg_items_pack/Coin_Star.glb",
+      "note": "Gold coin drop"
+    },
+    "drop_soul": {
+      "file": "drop_soul.glb",
+      "bytes": 4724,
+      "tris": 44,
+      "rawHeight": 0.7564,
+      "rawWidth": 0.458,
+      "rawDepth": 0.2554,
+      "groundMinY": -0.3782,
+      "targetHeight": 0.85,
+      "actions": [],
+      "source": "rpg_items_pack/Crystal1.glb",
+      "note": "Soul crystal drop"
+    },
+    "drop_core": {
+      "file": "drop_core.glb",
+      "bytes": 2600,
+      "tris": 12,
+      "rawHeight": 0.7656,
+      "rawWidth": 0.3211,
+      "rawDepth": 0.2832,
+      "groundMinY": -0.3828,
+      "targetHeight": 0.95,
+      "actions": [],
+      "source": "rpg_items_pack/Crystal3.glb",
+      "note": "Fusion core drop"
+    },
+    "drop_rune": {
+      "file": "drop_rune.glb",
+      "bytes": 57956,
+      "tris": 956,
+      "rawHeight": 0.2384,
+      "rawWidth": 1.4776,
+      "rawDepth": 0.2506,
+      "groundMinY": -0.1192,
+      "targetHeight": 0.82,
+      "actions": [],
+      "source": "rpg_items_pack/Scroll.glb",
+      "note": "Rune scroll drop"
+    }
+  },
+  "compounds": {
+    "royal_cavalry": {
+      "mountModel": "horse_white",
+      "riderModel": "paladin",
+      "riderOffsetY": 0.92,
+      "riderOffsetZ": -0.05,
+      "riderScale": 0.78,
+      "targetHeight": 2.65
+    },
+    "wolf_rider": {
+      "mountModel": "wolf",
+      "riderModel": "barbarian",
+      "riderOffsetY": 0.62,
+      "riderOffsetZ": -0.08,
+      "riderScale": 0.74,
+      "targetHeight": 2.15
+    },
+    "hell_knight": {
+      "mountModel": "horse_dark",
+      "riderModel": "skeleton_guard",
+      "riderOffsetY": 0.92,
+      "riderOffsetZ": -0.06,
+      "riderScale": 0.8,
+      "targetHeight": 2.7
+    },
+    "hell_charger": {
+      "mountModel": "demon_bull",
+      "riderModel": "paladin",
+      "riderOffsetY": 1.15,
+      "riderOffsetZ": -0.08,
+      "riderScale": 0.8,
+      "targetHeight": 3.05
+    }
+  },
+  "totalBytes": 9818180
+}
