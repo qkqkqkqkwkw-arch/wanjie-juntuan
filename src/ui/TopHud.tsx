@@ -104,15 +104,15 @@ export const TopHud: React.FC<TopHudProps> = ({
 
         <div className="hud-actions">
           <button className={`hud-chip ${paused ? 'active' : ''}`} onClick={onTogglePause} title={paused ? '继续' : '暂停'}>
-            {paused ? '▶' : '⏸'}
+            {paused ? '▶' : '❚❚'}
           </button>
           <button className={`hud-chip ${snap.speedMult > 1 ? 'active' : ''}`} onClick={onToggleSpeed} title="切换倍速 1×/2×/3×">
-            ⏩ {snap.speedMult}×
+            {snap.speedMult}×
           </button>
           <button className={`hud-chip ${hasAutoActive ? 'auto-on' : ''}`} onClick={onToggleQuickAuto} title="一键开关自动出兵与精英合体">
-            🤖 自动
+            {hasAutoActive ? '● ' : ''}自动
           </button>
-          <button className="hud-chip" onClick={onOpenGuide} title="玩法与音效说明">? 百科</button>
+          <button className="hud-chip" onClick={onOpenGuide} title="玩法与音效说明">百科</button>
           <button className="hud-chip menu-chip-trigger" onClick={onOpenMenu} title="更多设置">
             ⚙{hasAutoActive && <span className="menu-dot" />}
           </button>

@@ -265,14 +265,24 @@ button:active {
   position: absolute;
   transform: translate(-50%, -50%);
   font-weight: 900;
-  font-size: 13px;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.92), 0 0 2px #000;
+  font-size: 13.5px;
+  text-shadow:
+    -1.2px -1.2px 0 #090d16,
+    1.2px -1.2px 0 #090d16,
+    -1.2px 1.2px 0 #090d16,
+    1.2px 1.2px 0 #090d16,
+    0 2px 5px rgba(0, 0, 0, 0.92);
   white-space: nowrap;
 }
 
 .floater-text.crit {
-  font-size: 15px;
-  text-shadow: 0 0 10px rgba(250, 204, 21, 0.92), 0 2px 4px rgba(0, 0, 0, 0.95);
+  font-size: 15.5px;
+  text-shadow:
+    -1.5px -1.5px 0 #090d16,
+    1.5px -1.5px 0 #090d16,
+    -1.5px 1.5px 0 #090d16,
+    1.5px 1.5px 0 #090d16,
+    0 0 12px rgba(250, 204, 21, 0.95);
 }
 
 .boss-banner {
@@ -440,11 +450,15 @@ button:active {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Summon Grid (2 rows x 4 cols) */
+/* Summon Grid (2 rows x 4 cols for 8 cards, 2 rows x 3 cols for 6 cards in portrait) */
 .summon-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
+}
+
+.summon-grid[data-count='6'] {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .unit-card {
@@ -452,20 +466,71 @@ button:active {
   min-height: 82px;
   padding: 5px 4px 4px;
   border-radius: 10px;
-  background: linear-gradient(180deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.96));
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.94), rgba(11, 17, 32, 0.98));
   border: 1.5px solid rgba(148, 163, 184, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   overflow: hidden;
   text-align: center;
+  transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.unit-card.ready { border-color: rgba(245, 158, 11, 0.65); }
-.unit-card.mythic { border-color: rgba(253, 224, 71, 0.9); background: linear-gradient(180deg, rgba(66, 32, 6, 0.92), rgba(15, 23, 42, 0.98)); }
-.unit-card.locked { opacity: 0.68; border-color: rgba(100, 116, 139, 0.45); }
-.unit-card.cant-afford { opacity: 0.8; }
+.unit-card:active {
+  transform: scale(0.95);
+}
+
+.unit-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  background: rgba(148, 163, 184, 0.35);
+}
+
+.unit-card[data-faction='human']::before {
+  background: linear-gradient(90deg, #38bdf8, #3b82f6, #1d4ed8);
+}
+.unit-card[data-faction='beast']::before {
+  background: linear-gradient(90deg, #fb923c, #ef4444, #b91c1c);
+}
+.unit-card[data-faction='abyss']::before {
+  background: linear-gradient(90deg, #c084fc, #8b5cf6, #6d28d9);
+}
+.unit-card[data-faction='mythic']::before {
+  background: linear-gradient(90deg, #fef08a, #f59e0b, #ea580c);
+}
+
+.unit-card.ready {
+  border-color: rgba(245, 158, 11, 0.72);
+  box-shadow: inset 0 1px 0 rgba(253, 230, 138, 0.22), 0 0 10px rgba(245, 158, 11, 0.14);
+}
+.unit-card[data-faction='human'].ready {
+  background: linear-gradient(180deg, rgba(23, 52, 92, 0.94), rgba(11, 17, 32, 0.98));
+}
+.unit-card[data-faction='beast'].ready {
+  background: linear-gradient(180deg, rgba(84, 28, 28, 0.92), rgba(15, 15, 24, 0.98));
+}
+.unit-card[data-faction='abyss'].ready {
+  background: linear-gradient(180deg, rgba(58, 28, 86, 0.92), rgba(12, 14, 26, 0.98));
+}
+.unit-card.mythic {
+  border-color: rgba(253, 224, 71, 0.95);
+  background: linear-gradient(180deg, rgba(78, 38, 8, 0.95), rgba(15, 23, 42, 0.98));
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.24);
+}
+.unit-card.locked {
+  opacity: 0.66;
+  filter: saturate(0.45);
+  border-color: rgba(100, 116, 139, 0.45);
+}
+.unit-card.cant-afford {
+  opacity: 0.82;
+}
 
 .unit-cd-mask {
   position: absolute;
@@ -486,11 +551,23 @@ button:active {
   color: var(--gold-light);
 }
 
-.unit-emoji { font-size: 22px; line-height: 1.08; }
+.unit-medallion {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.16), rgba(15, 23, 42, 0.65));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.unit-emoji { font-size: 19px; line-height: 1; }
 .unit-name { font-size: 11px; font-weight: 800; color: #f8fafc; line-height: 1.1; white-space: nowrap; }
 .unit-costs { display: flex; gap: 3px; font-size: 9.5px; font-weight: 800; }
 .unit-costs .g { color: #fde047; }
 .unit-costs .s { color: #d8b4fe; }
+.unit-lock-tag { color: #cbd5e1; font-size: 9.5px; font-weight: 800; }
 
 .merge-btn {
   position: absolute;
@@ -754,6 +831,19 @@ button:active {
   background: rgba(66, 32, 6, 0.5);
 }
 
+.stage-perk {
+  display: inline-block;
+  margin-top: 1px;
+  padding: 0 5px;
+  border-radius: 99px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  align-self: center;
+}
+
 .start-cta {
   width: 100%;
   min-height: 48px;
@@ -776,7 +866,7 @@ button:active {
   align-items: center;
   justify-content: center;
   padding: 14px;
-  z-index: 60;
+  z-index: 70;
 }
 
 .modal-panel {
@@ -811,50 +901,37 @@ button:active {
 .stat-val { font-size: 14px; font-weight: 900; color: #f8fafc; }
 .stat-lbl { font-size: 10px; color: var(--muted); }
 
-.reset-pan-btn {
+.bottom-left-tools {
   position: absolute;
   left: max(10px, var(--safe-left));
   bottom: 12px;
-  z-index: 16;
-  border-color: #f59e0b;
-  color: #fde68a;
-  background: rgba(15, 23, 42, 0.92);
-}
-
-.orient-tip {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px 4px 2px 8px;
+  gap: 6px;
+  z-index: 16;
+}
+
+.cam-mode-btn {
+  min-height: 26px;
+  padding: 0 9px;
   border-radius: 99px;
-  background: rgba(15, 23, 42, 0.88);
-  border: 1px solid rgba(245, 158, 11, 0.65);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-  z-index: 18;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  backdrop-filter: blur(4px);
   white-space: nowrap;
 }
 
-.orient-tip-main {
+.reset-pan-btn {
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 99px;
   font-size: 10.5px;
-  font-weight: 700;
+  border-color: #f59e0b;
   color: #fde68a;
-  padding: 2px 4px;
-}
-
-.orient-tip-close {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  font-size: 12px;
-  line-height: 1;
-  color: #cbd5e1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: rgba(15, 23, 42, 0.92);
 }
 
 /* ============ PORTRAIT ADAPTIVE ============ */
@@ -921,22 +998,27 @@ button:active {
   .dock-body {
     padding: 4px 4px 6px;
   }
-  .summon-grid {
-    grid-template-columns: repeat(8, 1fr);
-    gap: 5px;
+  .summon-grid,
+  .summon-grid[data-count='6'] {
+    grid-template-columns: repeat(var(--dock-cols, 8), 1fr);
+    gap: 6px;
   }
   .unit-card {
-    min-height: 66px;
+    min-height: 68px;
     padding: 4px 3px 3px;
   }
+  .unit-medallion {
+    width: 26px;
+    height: 26px;
+  }
   .unit-emoji {
-    font-size: 20px;
+    font-size: 17px;
   }
   .fab-column {
     bottom: 122px;
     right: max(10px, var(--safe-right));
   }
-  .reset-pan-btn {
+  .bottom-left-tools {
     bottom: 122px;
     left: max(10px, var(--safe-left));
   }
@@ -996,7 +1078,7 @@ button:active {
     font-size: 10px;
   }
   .command-dock {
-    max-height: 102px;
+    max-height: 104px;
   }
   .command-dock.drawer-open {
     height: 62dvh;
@@ -1013,17 +1095,22 @@ button:active {
     padding: 3px 4px 4px;
   }
   .unit-card {
-    min-height: 54px;
+    min-height: 60px;
     padding: 3px 3px 2px;
     border-radius: 8px;
   }
+  .unit-medallion {
+    width: 22px;
+    height: 22px;
+  }
   .unit-emoji {
-    font-size: 17px;
+    font-size: 14px;
   }
   .unit-name {
     font-size: 10px;
   }
-  .unit-costs {
+  .unit-costs,
+  .unit-lock-tag {
     font-size: 8.5px;
   }
   .unit-info-trigger {
@@ -1036,11 +1123,17 @@ button:active {
     font-size: 8.5px;
   }
   .fab-column {
-    bottom: 106px;
+    bottom: 108px;
     gap: 5px;
   }
+  .bottom-left-tools {
+    bottom: 108px;
+  }
+  .cam-mode-btn,
   .reset-pan-btn {
-    bottom: 106px;
+    min-height: 23px;
+    padding: 0 7px;
+    font-size: 9.5px;
   }
   .fab-btn {
     min-width: 48px;
@@ -1337,5 +1430,15 @@ button:active {
   .sound-pill-btn {
     padding: 6px 8px;
   }
+}
+
+.guide-credits {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  text-align: center;
+  font-size: 10px;
+  color: #64748b;
+  line-height: 1.4;
 }
 

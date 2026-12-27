@@ -40,6 +40,8 @@ export const BattleMenuModal: React.FC<BattleMenuModalProps> = ({
   const qLabel = quality === 'low' ? '流畅' : quality === 'medium' ? '均衡' : '极致';
   const audioLabel = audioMode === 'full' ? '完整音效' : audioMode === 'cues' ? '仅关键提示' : '静音';
   const audioIcon = audioMode === 'full' ? '🔊' : audioMode === 'cues' ? '🔔' : '🔇';
+  const isFullscreen = typeof document !== 'undefined' && Boolean(document.fullscreenElement);
+  const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -56,13 +58,13 @@ export const BattleMenuModal: React.FC<BattleMenuModalProps> = ({
               className={`menu-chip ${snap.autoSpawn ? 'active' : ''}`}
               onClick={onToggleAutoSpawn}
             >
-              🤖 自动出兵：{snap.autoSpawn ? '已开启' : '关闭'}
+              自动出兵：{snap.autoSpawn ? '已开启' : '关闭'}
             </button>
             <button
               className={`menu-chip ${snap.autoMerge ? 'active' : ''}`}
               onClick={onToggleAutoMerge}
             >
-              ★ 自动合体：{snap.autoMerge ? '已开启' : '关闭'}
+              自动合体：{snap.autoMerge ? '已开启' : '关闭'}
             </button>
           </div>
         </div>
@@ -71,9 +73,9 @@ export const BattleMenuModal: React.FC<BattleMenuModalProps> = ({
           <div className="menu-group-label">战场视角</div>
           <div className="menu-row">
             {([
-              ['overview', '大战场'],
+              ['overview', '广角'],
               ['follow', '前线'],
-              ['hero', '近景'],
+              ['hero', '特写'],
             ] as const).map(([mode, label]) => (
               <button
                 key={mode}
@@ -93,14 +95,20 @@ export const BattleMenuModal: React.FC<BattleMenuModalProps> = ({
           <div className="menu-group-label">画面与音效</div>
           <div className="menu-row">
             <button className="menu-chip" onClick={onCycleQuality}>
-              🎨 画质：{qLabel}
+              画质：{qLabel}
             </button>
             <button className={`menu-chip ${audioMode !== 'muted' ? 'active' : ''}`} onClick={onCycleAudioMode}>
               {audioIcon} {audioLabel}
             </button>
-            <button className="menu-chip" onClick={onFullscreenLandscape}>
-              ⛶ 横屏全屏
-            </button>
+            {isFullscreen ? (
+              <button className="menu-chip active" onClick={onFullscreenLandscape}>
+                ✕ 退出全屏
+              </button>
+            ) : !isCoarsePointer ? (
+              <button className="menu-chip" onClick={onFullscreenLandscape}>
+                ⛶ 桌面全屏
+              </button>
+            ) : null}
           </div>
         </div>
 

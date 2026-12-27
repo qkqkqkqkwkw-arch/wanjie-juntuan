@@ -19,7 +19,7 @@ import {
   getThornsReflect,
   getTreasureHunterBonus,
 } from '../traits';
-import { BattleEngine, ENEMY_CASTLE_X } from '../battleEngine';
+import { ALLY_CASTLE_X, BattleEngine, ENEMY_CASTLE_X } from '../battleEngine';
 import { createDefaultSave } from '../../services/saveAdapter';
 import { UNIT_LIST, UNIT_MAP } from '../../data/units';
 import { TRAIT_LIST } from '../../data/traits';
@@ -253,7 +253,7 @@ describe('BattleEngine core gameplay loops', () => {
     expect(eng1.timeSec).toBeCloseTo(t0 + 0.15, 4);
 
     // 5. Castle defense turret damages enemies within 14m of ally castle
-    const rusher = eng1.spawnUnitById('skeleton_guard', 'enemy', -30, 0)!;
+    const rusher = eng1.spawnUnitById('skeleton_guard', 'enemy', ALLY_CASTLE_X + 6, 0)!;
     rusher.maxHp = 2000;
     rusher.hp = 2000;
     const hpStart = rusher.hp;
@@ -261,5 +261,12 @@ describe('BattleEngine core gameplay loops', () => {
       eng1.step(0.05);
     }
     expect(rusher.hp).toBeLessThan(hpStart);
+
+    // 6. Summoning a unit emits a gate shockwave VFX event
+    eng1.drainEvents();
+    eng1.gold = 500;
+    eng1.unitCooldowns['iron_infantry'] = 0;
+    expect(eng1.summonUnit('iron_infantry')).toBe(true);
+    expect(eng1.drainEvents().some((ev) => ev.kind === 'shockwave')).toBe(true);
   });
 });

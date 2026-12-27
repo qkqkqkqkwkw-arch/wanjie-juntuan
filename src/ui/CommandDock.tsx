@@ -88,7 +88,11 @@ export const CommandDock: React.FC<CommandDockProps> = ({
 
       <div className="dock-body">
         {tab === 'summon' && (
-          <div className="summon-grid">
+          <div
+            className="summon-grid"
+            data-count={snap.loadout.length}
+            style={{ '--dock-cols': Math.max(6, snap.loadout.length) } as React.CSSProperties}
+          >
             {snap.loadout.map((id) => {
               const def = UNIT_MAP[id];
               if (!def) return null;
@@ -103,6 +107,7 @@ export const CommandDock: React.FC<CommandDockProps> = ({
               return (
                 <div
                   key={id}
+                  data-faction={def.faction}
                   className={`unit-card ${def.isMythic ? 'mythic' : ''} ${unlocked ? (canAfford && cd <= 0 ? 'ready' : 'cant-afford') : 'locked'}`}
                   onClick={() => {
                     if (!unlocked) {
@@ -148,11 +153,13 @@ export const CommandDock: React.FC<CommandDockProps> = ({
                     <span style={{ marginLeft: 18 }}>★{star}</span>
                     {!canMerge && <span style={{ color: '#cbd5e1' }}>场{alive}</span>}
                   </div>
-                  <div className="unit-emoji">{def.iconEmoji}</div>
+                  <div className="unit-medallion">
+                    <span className="unit-emoji">{def.iconEmoji}</span>
+                  </div>
                   <div className="unit-name">{def.shortName}</div>
                   <div className="unit-costs">
                     {!unlocked ? (
-                      <span style={{ color: '#94a3b8' }}>T{Math.min(def.tier, 4)}解锁</span>
+                      <span className="unit-lock-tag">🔒T{Math.min(def.tier, 4)}</span>
                     ) : (
                       <>
                         <span className="g">{def.costGold}</span>

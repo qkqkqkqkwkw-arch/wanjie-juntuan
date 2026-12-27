@@ -12,7 +12,7 @@ import { saveAdapter } from '../services/saveAdapter';
 import { TitleScreen } from './TitleScreen';
 import { TopHud } from './TopHud';
 import { CommandDock } from './CommandDock';
-import { FloatingOverlay } from './FloatingOverlay';
+import { FloatingOverlay, ResultModal } from './FloatingOverlay';
 import { UnitInspectorModal } from './UnitInspectorModal';
 import { EraChoiceModal } from './EraChoiceModal';
 import { GuidePage } from './GuidePage';
@@ -21,22 +21,19 @@ import { BattleMenuModal } from './BattleMenuModal';
 const IS_QA_SHOWCASE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa_showcase') === '1';
 const IS_QA_PAUSE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa_pause') === '1';
 
-function tryLockLandscapeFullscreen(): void {
+function toggleDesktopFullscreen(): void {
   try {
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+      return;
+    }
+    if (window.matchMedia('(pointer: coarse)').matches) return;
     const el = document.documentElement as HTMLElement & {
       webkitRequestFullscreen?: () => Promise<void> | void;
     };
     const req = el.requestFullscreen?.() ?? el.webkitRequestFullscreen?.();
-    if (req && typeof (req as Promise<void>).then === 'function') {
-      (req as Promise<void>)
-        .then(() => {
-          const ori = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
-          ori?.lock?.('landscape')?.catch?.(() => {});
-        })
-        .catch(() => {});
-    } else {
-      const ori = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
-      ori?.lock?.('landscape')?.catch?.(() => {});
+    if (req && typeof (req as Promise<void>).catch === 'function') {
+      (req as Promise<void>).catch(() => {});
     }
   } catch {
     // Ignore on unsupported browsers
@@ -54,24 +51,24 @@ function setupQaShowcase(engine: BattleEngine): void {
   engine.drainEvents();
 
   const allyLineup: Array<[string, number, number]> = [
-    ['iron_infantry', -5.5, -2.6],
-    ['iron_infantry', -5.5, 2.2],
-    ['paladin', -9.0, 0.2],
-    ['longbow_ranger', -21.0, -3.6],
-    ['royal_cavalry', -13.5, -3.8],
-    ['wolf_rider', -13.5, 3.6],
-    ['demon_bull', -11.5, 1.4],
-    ['armored_triceratops', -18.5, 1.8],
-    ['holy_dragon', -12.0, -4.6],
-    ['calamity_dragon', -23.5, 0.8],
+    ['iron_infantry', -4.2, -2.0],
+    ['iron_infantry', -4.2, 1.8],
+    ['paladin', -7.2, 0.2],
+    ['longbow_ranger', -18.0, -3.0],
+    ['royal_cavalry', -11.5, -3.1],
+    ['wolf_rider', -11.5, 2.8],
+    ['demon_bull', -9.6, 1.1],
+    ['armored_triceratops', -15.8, 1.5],
+    ['holy_dragon', -10.5, -3.8],
+    ['calamity_dragon', -20.5, 0.7],
   ];
   const enemyLineup: Array<[string, number, number]> = [
-    ['skeleton_guard', 5.5, -2.2],
-    ['skeleton_archer', 20.5, -3.4],
-    ['abyss_spider', 8.5, 3.2],
-    ['hell_knight', 14.0, 2.2],
-    ['ancient_behemoth', 21.0, 0.8],
-    ['abyss_dragon', 15.5, -4.4],
+    ['skeleton_guard', 4.4, -1.8],
+    ['skeleton_archer', 17.5, -2.8],
+    ['abyss_spider', 7.2, 2.6],
+    ['hell_knight', 12.0, 1.8],
+    ['ancient_behemoth', 18.2, 0.7],
+    ['abyss_dragon', 13.5, -3.6],
   ];
   for (const [id, x, z] of allyLineup) {
     engine.spawnUnitById(id, 'ally', x, z);
@@ -94,9 +91,6 @@ export const App: React.FC = () => {
   const [snap, setSnap] = useState<BattleSnapshot | null>(null);
   const [floaters, setFloaters] = useState<FloatingTextScreen[]>([]);
   const [cameraMode, setCameraMode] = useState<CameraMode>('overview');
-  const [isPortrait, setIsPortrait] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerHeight > window.innerWidth : false,
-  );
   const [inspectId, setInspectId] = useState<string | null>(null);
   const [manualPaused, setManualPaused] = useState(() => IS_QA_PAUSE);
   const [showGuide, setShowGuide] = useState(false);
@@ -136,18 +130,6 @@ export const App: React.FC = () => {
   const currentAudioMode: AudioMode = save.audioMode ?? (save.muted ? 'muted' : 'full');
 
   useEffect(() => {
-    const syncOrientation = () => {
-      setIsPortrait(window.innerHeight > window.innerWidth);
-    };
-    window.addEventListener('resize', syncOrientation);
-    window.addEventListener('orientationchange', syncOrientation);
-    return () => {
-      window.removeEventListener('resize', syncOrientation);
-      window.removeEventListener('orientationchange', syncOrientation);
-    };
-  }, []);
-
-  useEffect(() => {
     manualPausedRef.current = manualPaused;
   }, [manualPaused]);
 
@@ -172,7 +154,7 @@ export const App: React.FC = () => {
     audioRef.current = audio;
 
     const modelIds = new Set<string>([
-      'fortress_ally', 'fortress_enemy', 'mountain', 'pine_group', 'rock_group',
+      'fortress_ally', 'fortress_enemy', 'pine_group', 'rock_group',
       'drop_gold', 'drop_soul', 'drop_core', 'drop_rune', 'skeleton_minion',
       ...UNIT_LIST.map((u) => u.modelId),
     ]);
@@ -469,9 +451,14 @@ export const App: React.FC = () => {
             floaters={floaters}
             actionToast={actionToast}
             showResetPan={showResetPan}
-            isPortrait={isPortrait}
-            onRequestLandscape={() => {
-              tryLockLandscapeFullscreen();
+            cameraMode={cameraMode}
+            onCycleCameraMode={() => {
+              const next: CameraMode = cameraMode === 'overview' ? 'follow' : cameraMode === 'follow' ? 'hero' : 'overview';
+              setCameraMode(next);
+              sceneRef.current?.setCameraMode(next);
+              audioRef.current?.unlock();
+              audioRef.current?.play('ui');
+              showToast(next === 'overview' ? '视角：广角' : next === 'follow' ? '视角：前线' : '视角：特写');
             }}
             onResetPan={() => {
               sceneRef.current?.resetPan();
@@ -480,21 +467,6 @@ export const App: React.FC = () => {
             onMeteor={() => { audioRef.current?.unlock(); engineRef.current?.castMeteorStrike(); refreshSnap(); }}
             onRally={() => { audioRef.current?.unlock(); engineRef.current?.castHolyRally(); refreshSnap(); }}
             onCollectAll={() => { audioRef.current?.unlock(); engineRef.current?.collectAllDrops(); refreshSnap(); }}
-            onNextStage={snap.stageId < 5 && !snap.isEndless ? () => {
-              setInspectId(null);
-              setManualPaused(false);
-              setShowBattleMenu(false);
-              setShowGuide(false);
-              setSelectedStage((s) => Math.min(5, s + 1));
-            } : undefined}
-            onRestart={() => {
-              setInspectId(null);
-              setManualPaused(false);
-              setShowBattleMenu(false);
-              setShowGuide(false);
-              setRunNonce((n) => n + 1);
-            }}
-            onExit={exitToTitle}
           />
         )}
       </div>
@@ -524,6 +496,27 @@ export const App: React.FC = () => {
           }}
           onInspect={(id) => setInspectId(id)}
           onSwapLoadout={(idx, uid) => { engineRef.current?.setLoadoutSlot(idx, uid); refreshSnap(); }}
+        />
+      )}
+
+      {snap && (
+        <ResultModal
+          snap={snap}
+          onNextStage={snap.stageId < 5 && !snap.isEndless ? () => {
+            setInspectId(null);
+            setManualPaused(false);
+            setShowBattleMenu(false);
+            setShowGuide(false);
+            setSelectedStage((s) => Math.min(5, s + 1));
+          } : undefined}
+          onRestart={() => {
+            setInspectId(null);
+            setManualPaused(false);
+            setShowBattleMenu(false);
+            setShowGuide(false);
+            setRunNonce((n) => n + 1);
+          }}
+          onExit={exitToTitle}
         />
       )}
 
@@ -576,7 +569,8 @@ export const App: React.FC = () => {
           onCycleQuality={() => handleSetQuality(save.quality === 'low' ? 'medium' : save.quality === 'medium' ? 'high' : 'low')}
           onCycleAudioMode={handleCycleAudioMode}
           onFullscreenLandscape={() => {
-            tryLockLandscapeFullscreen();
+            toggleDesktopFullscreen();
+            setShowBattleMenu(false);
           }}
           onOpenGuide={() => {
             setShowBattleMenu(false);

@@ -75,16 +75,20 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         <span style={{ color: '#94a3b8', fontWeight: 600 }}>最高无尽：第 {save.endlessBestWave} 波</span>
       </div>
       <div className="stage-strip">
-        {STAGE_LIST.map((st) => (
-          <button
-            key={st.id}
-            className={`stage-btn ${selectedStage === st.id ? 'selected' : ''}`}
-            onClick={() => onSelectStage(st.id)}
-          >
-            <strong style={{ fontSize: 12, color: st.isEndless ? '#c084fc' : '#f8fafc' }}>{st.name}</strong>
-            <span style={{ fontSize: 10, color: '#94a3b8' }}>{st.difficulty}</span>
-          </button>
-        ))}
+        {STAGE_LIST.map((st) => {
+          const perk = st.isEndless || st.id >= 5 ? '开局T3' : st.id === 4 ? 'T2+金' : st.id === 3 ? '开局T2' : st.id === 2 ? '+120金' : '';
+          return (
+            <button
+              key={st.id}
+              className={`stage-btn ${selectedStage === st.id ? 'selected' : ''}`}
+              onClick={() => onSelectStage(st.id)}
+            >
+              <strong style={{ fontSize: 12, color: st.isEndless ? '#c084fc' : '#f8fafc' }}>{st.name}</strong>
+              <span style={{ fontSize: 10, color: '#94a3b8' }}>{st.difficulty}</span>
+              {perk && <span className="stage-perk">{perk}</span>}
+            </button>
+          );
+        })}
       </div>
 
       <button className="start-cta" onClick={onStart}>
@@ -97,10 +101,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           style={{ borderColor: '#f59e0b', color: '#fde68a', background: 'rgba(66, 32, 6, 0.45)' }}
           onClick={onOpenGuide}
         >
-          📖 玩法说明
+          玩法说明
         </button>
         <button className="btn-ghost" onClick={() => setShowTalents(true)}>
-          🌟 全族通用天赋 ({ALL_TALENTS.length}项 · 精粹{save.essence})
+          通用天赋 ({ALL_TALENTS.length} · 精粹{save.essence})
         </button>
         <button
           className="btn-ghost"
@@ -109,13 +113,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           画质：{save.quality === 'low' ? '流畅' : save.quality === 'medium' ? '均衡' : '极致'}
         </button>
         <button className="btn-ghost" onClick={() => { setSaveCode(onExportSave()); setIoMsg(''); setShowSaveIo(true); }}>
-          💾 存档码
+          存档码
         </button>
       </div>
 
-      <div style={{ textAlign: 'center', fontSize: 10.5, color: '#64748b', lineHeight: 1.4 }}>
-        模型源自 Quaternius &amp; KayKit（CC0-1.0），经 Blender 4.0.2 瘦身锻造<br />
-        安卓浏览器菜单可点「添加到主屏幕」作为独立 App 畅玩 · 二期可无缝接入云存档
+      <div style={{ textAlign: 'center', fontSize: 10, color: '#64748b', lineHeight: 1.35 }}>
+        横屏直玩 · 浏览器菜单「添加到主屏幕」可隐藏地址栏独立运行
       </div>
 
       {showTalents && (

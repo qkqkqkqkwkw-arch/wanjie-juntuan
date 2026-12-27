@@ -31,9 +31,9 @@ import { ELITE_ATK_MULT, ELITE_HP_MULT, ELITE_MERGE_COUNT, ELITE_SCALE_MULT, FUS
 import { rollRune } from '../data/runes';
 import { STAGE_MAP } from '../data/stages';
 
-export const ALLY_CASTLE_X = -40;
-export const ENEMY_CASTLE_X = 40;
-export const BATTLEFIELD_HALF_Z = 6.6;
+export const ALLY_CASTLE_X = -32;
+export const ENEMY_CASTLE_X = 32;
+export const BATTLEFIELD_HALF_Z = 5.4;
 export const ALLY_UNIT_CAP = 120;
 export const ENEMY_UNIT_CAP = 120;
 export const ERA_TIME_STEP = 45; // seconds per natural era progression
@@ -195,9 +195,9 @@ export class BattleEngine {
     this.runeInventory.push(rollRune('rare', this.rng));
 
     // Start with a lively skirmish vanguard so battlefield feels immediately alive
-    this.spawnSquad(this.loadout[0], 'ally', -16, false);
-    this.spawnUnitById(this.stage.enemyFaction === 'beast' ? 'berserker_orc' : this.stage.enemyFaction === 'human' ? 'iron_infantry' : 'skeleton_guard', 'enemy', 15, (this.rng() - 0.5) * 6, false);
-    this.spawnUnitById(this.stage.enemyFaction === 'beast' ? 'berserker_orc' : this.stage.enemyFaction === 'human' ? 'iron_infantry' : 'skeleton_guard', 'enemy', 17.5, (this.rng() - 0.5) * 6, false);
+    this.spawnSquad(this.loadout[0], 'ally', -12, false);
+    this.spawnUnitById(this.stage.enemyFaction === 'beast' ? 'berserker_orc' : this.stage.enemyFaction === 'human' ? 'iron_infantry' : 'skeleton_guard', 'enemy', 11, (this.rng() - 0.5) * 5, false);
+    this.spawnUnitById(this.stage.enemyFaction === 'beast' ? 'berserker_orc' : this.stage.enemyFaction === 'human' ? 'iron_infantry' : 'skeleton_guard', 'enemy', 13.5, (this.rng() - 0.5) * 5, false);
 
     this.events.push({ kind: 'sfx', sound: 'horn' });
   }
@@ -255,6 +255,7 @@ export class BattleEngine {
     }
 
     this.spawnSquad(defId, 'ally', ALLY_CASTLE_X + 3.2, def.isMythic ?? false);
+    this.events.push({ kind: 'shockwave', x: ALLY_CASTLE_X + 3.2, z: 0, color: def.isMythic ? '#fde047' : '#38bdf8', radius: def.isMythic ? 3.2 : 1.7 });
     this.events.push({ kind: 'sfx', sound: def.isMythic ? 'mythic' : 'spawn' });
     return true;
   }
@@ -920,7 +921,7 @@ export class BattleEngine {
           const id = pool[Math.floor(this.rng() * maxTierIdx)];
           const count = id.includes('dragon') || id === 'ancient_behemoth' ? 1 : Math.min(4, 2 + Math.floor(this.waveIndex / 4));
           for (let c = 0; c < count; c++) {
-            this.spawnUnitById(id, 'enemy', ENEMY_CASTLE_X - 2.6 - c * 0.8, (this.rng() - 0.5) * 9.6, false, false, scale);
+            this.spawnUnitById(id, 'enemy', ENEMY_CASTLE_X - 2.6 - c * 0.8, (this.rng() - 0.5) * 8.0, false, false, scale);
           }
         }
         if (this.waveIndex % 4 === 0) {
@@ -941,7 +942,7 @@ export class BattleEngine {
         this.waveLabel = wave.title;
         for (const entry of wave.entries) {
           for (let k = 0; k < entry.count; k++) {
-            this.spawnUnitById(entry.unitId, 'enemy', ENEMY_CASTLE_X - 2.8 - k * 0.9, (this.rng() - 0.5) * 9.6, Boolean(entry.isBoss));
+            this.spawnUnitById(entry.unitId, 'enemy', ENEMY_CASTLE_X - 2.8 - k * 0.9, (this.rng() - 0.5) * 8.0, Boolean(entry.isBoss));
           }
         }
       }
@@ -959,8 +960,8 @@ export class BattleEngine {
             ? ['berserker_orc', 'war_bull', 'wolf_rider', 'demon_bull']
             : ['skeleton_guard', 'skeleton_archer', 'abyss_spider', 'necromancer', 'hell_knight'];
         const pick = pool[Math.floor(this.rng() * pool.length)];
-        this.spawnUnitById(pick, 'enemy', ENEMY_CASTLE_X - 2.8, (this.rng() - 0.5) * 9.6);
-        this.spawnUnitById(pool[0], 'enemy', ENEMY_CASTLE_X - 3.6, (this.rng() - 0.5) * 9.6);
+        this.spawnUnitById(pick, 'enemy', ENEMY_CASTLE_X - 2.8, (this.rng() - 0.5) * 8.0);
+        this.spawnUnitById(pool[0], 'enemy', ENEMY_CASTLE_X - 3.6, (this.rng() - 0.5) * 8.0);
       }
     }
   }

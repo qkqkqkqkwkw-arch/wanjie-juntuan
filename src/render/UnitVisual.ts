@@ -12,6 +12,30 @@ const SHARED_HP_BG_GEO = new THREE.PlaneGeometry(1.15, 0.14);
 const SHARED_HP_FG_GEO = new THREE.PlaneGeometry(1.08, 0.09);
 const SHARED_HP_BG_MAT = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.78, depthTest: false });
 const SHARED_SHIELD_GEO = new THREE.SphereGeometry(0.85, 14, 12);
+const SHARED_SHADOW_GEO = new THREE.CircleGeometry(0.62, 16);
+SHARED_SHADOW_GEO.rotateX(-Math.PI / 2);
+
+let cachedShadowMat: THREE.MeshBasicMaterial | null = null;
+function getContactShadowMat(): THREE.MeshBasicMaterial {
+  if (cachedShadowMat) return cachedShadowMat;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(6, 10, 18, 0.56)');
+  grad.addColorStop(0.55, 'rgba(6, 10, 18, 0.24)');
+  grad.addColorStop(1, 'rgba(6, 10, 18, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  cachedShadowMat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+  });
+  return cachedShadowMat;
+}
 
 export class UnitVisual {
   public uid: number;
@@ -24,6 +48,7 @@ export class UnitVisual {
   private lastAttackSeq = 0;
   private baseEmissives: THREE.Color[] = [];
   private shieldBubble: THREE.Mesh;
+  private contactShadow: THREE.Mesh;
   private hpBg: THREE.Mesh;
   private hpFg: THREE.Mesh;
   private hpFgMat: THREE.MeshBasicMaterial;
@@ -49,6 +74,13 @@ export class UnitVisual {
     this.modelWrap.add(this.model.root);
     this.captureEmissives();
 
+    // Soft radial contact shadow anchors units visually on all quality tiers (including low/no-shadowMap)
+    this.contactShadow = new THREE.Mesh(SHARED_SHADOW_GEO, getContactShadowMat());
+    this.contactShadow.position.y = 0.025;
+    const isAir = unit.y > 0.2;
+    this.contactShadow.scale.setScalar(Math.max(0.85, unit.scale * (isAir ? 1.15 : 0.98)));
+    this.root.add(this.contactShadow);
+
     // Translucent golden-blue bubble visible whenever unit has an active shield
     const shieldMat = new THREE.MeshBasicMaterial({
       color: unit.team === 'ally' ? 0xfde68a : 0x7dd3fc,
@@ -73,7 +105,7 @@ export class UnitVisual {
     });
     this.teamRing = new THREE.Mesh(SHARED_RING_GEO, ringMat);
     this.teamRing.position.y = 0.04;
-    this.teamRing.scale.setScalar(Math.max(0.75, unit.scale * 0.72));
+    this.teamRing.scale.setScalar(Math.max(0.85, unit.scale * 0.84));
     this.root.add(this.teamRing);
 
     if (unit.isElite || unit.isMythic || unit.isBoss) {
@@ -87,7 +119,7 @@ export class UnitVisual {
       });
       this.eliteHalo = new THREE.Mesh(SHARED_AURA_GEO, auraMat);
       this.eliteHalo.position.y = 0.06;
-      this.eliteHalo.scale.setScalar(unit.scale * 0.82);
+      this.eliteHalo.scale.setScalar(unit.scale * 0.94);
       this.root.add(this.eliteHalo);
     }
 
@@ -153,14 +185,14 @@ export class UnitVisual {
     // Gentle hover bob for airborne dragons / wasps / bats
     const flyBob = unit.y > 0.2 ? Math.sin(elapsed * 3.8 + unit.uid * 1.1) * 0.18 : 0;
 
-    // Normalize relative visual scale (grand-battlefield readability against monumental citadels)
+    // Larger hero-scale readability matching the closer v2.0 low-angle camera
     const relScale = unit.isElite
-      ? 1.34
+      ? 1.52
       : unit.isBoss
-        ? 1.28
+        ? 1.46
         : unit.isMythic
-          ? 1.24
-          : Math.max(0.84, Math.min(1.16, unit.scale * 0.9));
+          ? 1.42
+          : Math.max(1.02, Math.min(1.36, unit.scale * 1.12));
 
     const lungeP = this.lungeTimer > 0 && !unit.dead ? Math.sin((this.lungeTimer / 0.22) * Math.PI) : 0;
     const recoilP = this.recoilTimer > 0 && !unit.dead ? this.recoilTimer / 0.18 : 0;
@@ -179,7 +211,7 @@ export class UnitVisual {
     this.shieldBubble.visible = hasShield;
     if (hasShield) {
       this.shieldBubble.position.y = unit.y + flyBob + this.model.height * relScale * 0.48;
-      this.shieldBubble.scale.setScalar(Math.max(0.85, this.model.height * relScale * 0.56));
+      this.shieldBubble.scale.setScalar(Math.max(0.95, this.model.height * relScale * 0.56));
     }
 
     for (const mixer of this.model.mixers) {
@@ -231,6 +263,7 @@ export class UnitVisual {
     if (unit.dead) {
       this.teamRing.visible = false;
       this.shieldBubble.visible = false;
+      this.contactShadow.visible = false;
       if (this.eliteHalo) this.eliteHalo.visible = false;
       const tumble = Math.min(1, unit.deathTimer / 0.35);
       xOff = -unit.facing * tumble * 0.48;

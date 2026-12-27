@@ -156,7 +156,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
                   <div className="guide-badge" style={{ background: 'rgba(148, 163, 184, 0.18)', color: '#e2e8f0' }}>⚙</div>
                   <div>
                     <strong>战术菜单 & 安卓全屏 App</strong>
-                    <p>顶栏「⚙ 菜单」收纳自动兵/自动合、切换视角、画质与 3 档音效；安卓 Chrome/Edge 菜单点「添加到主屏幕」可隐藏地址栏全屏畅玩。</p>
+                    <p>直接横拿手机自动横屏即可畅玩；若想隐藏浏览器地址栏，点浏览器菜单「添加到主屏幕」以独立 App 打开，无系统弹窗遮挡。</p>
                   </div>
                 </div>
               </div>
@@ -233,6 +233,10 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
               </div>
             </div>
           )}
+
+          <div className="guide-credits">
+            3D 模型源自 Quaternius &amp; KayKit（CC0-1.0），经 Blender 4.0.2 瘦身锻造 · 二期可扩展云存档
+          </div>
         </div>
       </div>
     </div>
