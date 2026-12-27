@@ -52,6 +52,9 @@ export class BattleScene {
   private shakeAmp = 0;
   private quality: QualityTier = 'medium';
   private elapsed = 0;
+  private lastWidth = 0;
+  private lastHeight = 0;
+  private resizeObserver: ResizeObserver | null = null;
 
   private raycaster = new THREE.Raycaster();
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -86,8 +89,11 @@ export class BattleScene {
 
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 220);
-    this.camera.position.set(0, 16, 28);
+    this.lastWidth = w;
+    this.lastHeight = h;
+    const initialFov = w < 680 ? 44 : 40;
+    this.camera = new THREE.PerspectiveCamera(initialFov, w / h, 0.5, 220);
+    this.camera.position.set(0, 10.2, 21.5);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: this.quality !== 'low', powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -95,8 +101,16 @@ export class BattleScene {
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = this.quality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
     this.renderer.setSize(w, h);
     container.appendChild(this.renderer.domElement);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver.observe(this.container);
+    }
 
     // 3-point epic twilight lighting
     const hemi = new THREE.HemisphereLight('#c7d9f8', '#42352b', 1.05);
@@ -217,14 +231,14 @@ export class BattleScene {
       new THREE.CircleGeometry(18, 28),
       new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.14, fog: false }),
     );
-    sunHalo.position.set(-28, 22, -110);
+    sunHalo.position.set(-28, 19, -110);
     this.scene.add(sunHalo);
 
     const sunDisc = new THREE.Mesh(
       new THREE.CircleGeometry(9, 24),
       new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.56, fog: false }),
     );
-    sunDisc.position.set(-28, 22, -108);
+    sunDisc.position.set(-28, 19, -108);
     this.scene.add(sunDisc);
 
     // Wide battlefield valley seamlessly dissolving into horizon fog
@@ -319,11 +333,11 @@ export class BattleScene {
     const props = new THREE.Group();
     props.name = 'scenic_props';
 
-    // Distant low-poly cool-violet mountain ridge silhouette eliminating flat-top stumps
-    const peakMat = new THREE.MeshStandardMaterial({ color: '#3b3f54', roughness: 0.96, metalness: 0.04 });
+    // Distant low-poly cool-blue mountain ridge silhouette keeping twilight sky open
+    const peakMat = new THREE.MeshStandardMaterial({ color: '#364156', roughness: 0.96, metalness: 0.04 });
     const peakDefs: [number, number, number, number][] = [
-      [-58, -72, 22, 24], [-34, -76, 19, 28], [-12, -74, 24, 22],
-      [14, -78, 26, 30], [38, -74, 21, 25], [62, -70, 23, 22],
+      [-58, -70, 18, 12], [-34, -74, 16, 14], [-12, -72, 19, 11],
+      [14, -76, 20, 15], [38, -72, 17, 13], [62, -68, 18, 11],
     ];
     for (const [px, pz, rad, h] of peakDefs) {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), peakMat);
@@ -333,12 +347,12 @@ export class BattleScene {
     }
 
     const mtnCoords = [
-      [-48, -50, 1.35], [-18, -56, 1.5], [16, -54, 1.4], [48, -50, 1.3],
+      [-48, -48, 1.35], [-18, -54, 1.5], [16, -52, 1.4], [48, -48, 1.3],
     ];
     for (const [x, z, s] of mtnCoords) {
       const m = this.registry.instantiate('mountain', '#475569', false);
-      m.root.position.set(x, -0.8, z);
-      m.root.scale.set(s * 2.6, s * 0.5, s * 1.5);
+      m.root.position.set(x, -0.5, z);
+      m.root.scale.set(s * 2.6, s * 0.34, s * 1.5);
       props.add(m.root);
     }
 
@@ -468,12 +482,21 @@ export class BattleScene {
   public resize(): void {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
+    this.lastWidth = w;
+    this.lastHeight = h;
+    const targetFov = w < 680 ? 44 : 40;
+    if (this.camera.fov !== targetFov) {
+      this.camera.fov = targetFov;
+    }
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   }
 
   public sync(engine: BattleEngine, dt: number): void {
+    if (this.container.clientWidth !== this.lastWidth || this.container.clientHeight !== this.lastHeight) {
+      this.resize();
+    }
     this.elapsed += dt;
 
     // Drain simulation events into VFX, SFX, shake, and floating text
@@ -528,7 +551,13 @@ export class BattleScene {
     this.enemyCastleGroup.rotation.z = enemyRatio < 0.35 ? Math.sin(this.elapsed * 9.5) * 0.015 : 0;
 
     // Camera framing adapting cleanly to portrait mobile vs landscape desktop
-    const isPortrait = this.camera.aspect < 0.95;
+    const isNarrow = this.container.clientWidth < 680;
+    const targetFov = isNarrow ? 44 : 40;
+    if (this.camera.fov !== targetFov) {
+      this.camera.fov = targetFov;
+      this.camera.updateProjectionMatrix();
+    }
+
     let targetX = 0;
     if (this.cameraMode === 'follow') {
       const alive = engine.units.filter((u) => !u.dead);
@@ -546,9 +575,17 @@ export class BattleScene {
     targetX = Math.max(-22, Math.min(22, targetX + this.manualPanX));
     this.currentFocusX += (targetX - this.currentFocusX) * Math.min(1, dt * 4.2);
 
-    const baseDist = this.cameraMode === 'overview' ? (isPortrait ? 44 : 29) : this.cameraMode === 'hero' ? (isPortrait ? 18 : 13) : (isPortrait ? 24 : 18.5);
+    const baseDist = this.cameraMode === 'overview'
+      ? (isNarrow ? 42 : 30)
+      : this.cameraMode === 'hero'
+        ? (isNarrow ? 13.5 : 12.0)
+        : (isNarrow ? 21.5 : 18.5);
     const dist = baseDist * this.userZoom;
-    const baseHeight = this.cameraMode === 'overview' ? (isPortrait ? 20 : 15.5) : this.cameraMode === 'hero' ? 6.8 : (isPortrait ? 9.6 : 8.5);
+    const baseHeight = this.cameraMode === 'overview'
+      ? (isNarrow ? 19.5 : 15.0)
+      : this.cameraMode === 'hero'
+        ? (isNarrow ? 5.2 : 4.8)
+        : (isNarrow ? 10.2 : 8.6);
     const height = baseHeight * this.userZoom;
 
     const shakeX = this.shakeAmp > 0.01 ? (Math.random() - 0.5) * this.shakeAmp * 1.4 : 0;
@@ -556,7 +593,9 @@ export class BattleScene {
     this.shakeAmp *= Math.max(0, 1 - dt * 5.2);
 
     this.camera.position.set(this.currentFocusX + shakeX, height + shakeY, dist);
-    this.camera.lookAt(this.currentFocusX, this.cameraMode === 'hero' ? 1.6 : 1.0, 0);
+    const lookY = this.cameraMode === 'overview' ? 0.6 : this.cameraMode === 'hero' ? 1.6 : 1.25;
+    const lookZ = this.cameraMode === 'overview' ? -0.4 : this.cameraMode === 'hero' ? 0 : -0.35;
+    this.camera.lookAt(this.currentFocusX, lookY, lookZ);
 
     // Sync unit visuals
     const seen = new Set<number>();
@@ -623,6 +662,8 @@ export class BattleScene {
   }
 
   public dispose(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     this.clearUnits();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode) {
