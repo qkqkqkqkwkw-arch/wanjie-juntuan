@@ -14,6 +14,7 @@ export interface FloatingTextScreen {
   color: string;
   scale: number;
   opacity: number;
+  isCrit?: boolean;
 }
 
 interface FloatingWorldItem {
@@ -21,9 +22,13 @@ interface FloatingWorldItem {
   x: number;
   y: number;
   z: number;
+  vx: number;
+  vy: number;
+  gravity: number;
   text: string;
   color: string;
   scale: number;
+  isCrit?: boolean;
   t: number;
   dur: number;
 }
@@ -50,6 +55,10 @@ export class BattleScene {
   private userZoom = 1.0;
   private currentFocusX = 0;
   private shakeAmp = 0;
+  private prevAllyCastleHp = -1;
+  private prevEnemyCastleHp = -1;
+  private allyCastleShake = 0;
+  private enemyCastleShake = 0;
   private quality: QualityTier = 'medium';
   private elapsed = 0;
   private lastWidth = 0;
@@ -534,28 +543,39 @@ export class BattleScene {
       } else if (ev.kind === 'shake') {
         this.shakeAmp = Math.max(this.shakeAmp, ev.intensity);
       } else if (ev.kind === 'damage') {
+        const hitCol = ev.isCrit ? '#fde047' : ev.isBurn ? '#fb923c' : ev.damageType === 'magic' ? '#7dd3fc' : '#fff7ed';
+        this.vfx.spawnHitBurst(ev.x, ev.y - 0.45, ev.z, hitCol, ev.isCrit);
         if (ev.isCrit) {
-          this.vfx.spawnSparks(ev.x, ev.y - 0.5, ev.z, '#fde047', 6);
+          this.shakeAmp = Math.max(this.shakeAmp, 0.14);
         }
         if (this.floaters.length < 48) {
           const color = ev.isBurn ? '#fb923c' : ev.isCrit ? '#fde047' : ev.damageType === 'magic' ? '#7dd3fc' : ev.damageType === 'true' ? '#ffffff' : ev.damageType === 'siege' ? '#fdba74' : '#f1f5f9';
           this.floaters.push({
             id: this.floaterSeq++,
-            x: ev.x + (Math.random() - 0.5) * 0.6,
+            x: ev.x + (Math.random() - 0.5) * 0.45,
             y: ev.y,
             z: ev.z,
+            vx: (Math.random() - 0.5) * 3.4,
+            vy: ev.isCrit ? 4.4 : 3.2,
+            gravity: 7.5,
             text: ev.isCrit ? `${ev.amount}!` : `${ev.amount}`,
             color,
-            scale: ev.isCrit ? 1.32 : 0.92,
+            scale: ev.isCrit ? 1.46 : 0.96,
+            isCrit: ev.isCrit,
             t: 0,
-            dur: ev.isCrit ? 0.9 : 0.62,
+            dur: ev.isCrit ? 0.9 : 0.64,
           });
         }
+      } else if (ev.kind === 'death') {
+        this.vfx.spawnDeathPop(ev.x, 0.9, ev.z, ev.team === 'ally' ? '#38bdf8' : '#f87171');
+        this.vfx.spawnDust(ev.x, ev.z, 1.15);
+        this.vfx.handleEvent(ev);
       } else if (ev.kind === 'heal') {
         if (this.floaters.length < 48) {
           this.floaters.push({
             id: this.floaterSeq++,
             x: ev.x, y: ev.y, z: ev.z,
+            vx: 0, vy: 1.9, gravity: 0,
             text: `+${ev.amount}`,
             color: '#4ade80',
             scale: 0.92,
@@ -566,6 +586,7 @@ export class BattleScene {
         this.floaters.push({
           id: this.floaterSeq++,
           x: ev.x, y: ev.y, z: ev.z,
+          vx: 0, vy: 1.65, gravity: 0,
           text: ev.text, color: ev.color,
           scale: 1.15, t: 0, dur: 1.2,
         });
@@ -574,11 +595,30 @@ export class BattleScene {
       }
     }
 
-    // Castle subtle hit wobble & rising embers/smoke when damaged below 55% HP
+    // Castle hit shudder + sparks on HP drop, plus rising embers/smoke below 55% HP
+    if (this.prevAllyCastleHp >= 0 && engine.allyCastleHp < this.prevAllyCastleHp) {
+      this.allyCastleShake = 0.24;
+      this.vfx.spawnSparks(ALLY_CASTLE_X - 1.5, 2.8, (Math.random() - 0.5) * 2, '#7dd3fc', 5);
+    }
+    if (this.prevEnemyCastleHp >= 0 && engine.enemyCastleHp < this.prevEnemyCastleHp) {
+      this.enemyCastleShake = 0.24;
+      this.vfx.spawnSparks(ENEMY_CASTLE_X + 1.5, 2.8, (Math.random() - 0.5) * 2, '#fb923c', 5);
+    }
+    this.prevAllyCastleHp = engine.allyCastleHp;
+    this.prevEnemyCastleHp = engine.enemyCastleHp;
+
+    if (this.allyCastleShake > 0) this.allyCastleShake = Math.max(0, this.allyCastleShake - dt);
+    if (this.enemyCastleShake > 0) this.enemyCastleShake = Math.max(0, this.enemyCastleShake - dt);
+
     const allyRatio = engine.allyCastleHp / Math.max(1, engine.allyCastleMaxHp);
     const enemyRatio = engine.enemyCastleHp / Math.max(1, engine.enemyCastleMaxHp);
-    this.allyCastleGroup.rotation.z = allyRatio < 0.35 ? Math.sin(this.elapsed * 9) * 0.015 : 0;
-    this.enemyCastleGroup.rotation.z = enemyRatio < 0.35 ? Math.sin(this.elapsed * 9.5) * 0.015 : 0;
+    const allyJitter = this.allyCastleShake > 0 ? Math.sin(this.elapsed * 58) * (this.allyCastleShake / 0.24) : 0;
+    const enemyJitter = this.enemyCastleShake > 0 ? Math.sin(this.elapsed * 58) * (this.enemyCastleShake / 0.24) : 0;
+    this.allyCastleGroup.position.x = ALLY_CASTLE_X - 3.2 + allyJitter * 0.22;
+    this.enemyCastleGroup.position.x = ENEMY_CASTLE_X + 3.0 + enemyJitter * 0.22;
+    this.allyCastleGroup.rotation.z = (allyRatio < 0.35 ? Math.sin(this.elapsed * 9) * 0.015 : 0) + allyJitter * 0.025;
+    this.enemyCastleGroup.rotation.z = (enemyRatio < 0.35 ? Math.sin(this.elapsed * 9.5) * 0.015 : 0) + enemyJitter * 0.025;
+
     this.castleSmokeTimer += dt;
     if (this.castleSmokeTimer >= 0.32) {
       this.castleSmokeTimer = 0;
@@ -681,7 +721,7 @@ export class BattleScene {
     this.vfx.syncDrops(engine.drops, dt, this.elapsed);
     this.vfx.update(dt);
 
-    // Project floating damage numbers to screen CSS pixels
+    // Project floating damage numbers with parabolic arc spread to screen CSS pixels
     const rect = this.container.getBoundingClientRect();
     const proj: FloatingTextScreen[] = [];
     const tmp = new THREE.Vector3();
@@ -693,7 +733,9 @@ export class BattleScene {
         continue;
       }
       const p = fl.t / fl.dur;
-      tmp.set(fl.x, fl.y + p * 1.65, fl.z).project(this.camera);
+      const fx = fl.x + fl.vx * fl.t;
+      const fy = Math.max(0.25, fl.y + fl.vy * fl.t - fl.gravity * fl.t * fl.t);
+      tmp.set(fx, fy, fl.z).project(this.camera);
       if (tmp.z < 1) {
         proj.push({
           id: fl.id,
@@ -701,8 +743,9 @@ export class BattleScene {
           y: (-tmp.y * 0.5 + 0.5) * rect.height,
           text: fl.text,
           color: fl.color,
-          scale: fl.scale * (p < 0.15 ? 1.15 : 1.0),
-          opacity: 1 - Math.pow(p, 1.8),
+          scale: fl.scale * (p < 0.14 ? 1.24 : 1.0),
+          opacity: 1 - Math.pow(p, 1.9),
+          isCrit: fl.isCrit,
         });
       }
     }
@@ -719,6 +762,10 @@ export class BattleScene {
     this.visuals.clear();
     this.vfx.clearAll();
     this.floaters = [];
+    this.prevAllyCastleHp = -1;
+    this.prevEnemyCastleHp = -1;
+    this.allyCastleShake = 0;
+    this.enemyCastleShake = 0;
   }
 
   public dispose(): void {

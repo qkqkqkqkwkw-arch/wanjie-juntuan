@@ -295,7 +295,7 @@ export type BattleEvent =
   | { kind: 'drop'; drop: LootDrop }
   | { kind: 'pickup'; dropId: number; type: DropType; value: number; runeName?: string }
   | { kind: 'shake'; intensity: number }
-  | { kind: 'sfx'; sound: 'spawn' | 'hit' | 'arrow' | 'magic' | 'breath' | 'lightning' | 'merge' | 'mythic' | 'drop' | 'coin' | 'era' | 'horn' | 'boss' | 'heal' | 'upgrade' | 'meteor' | 'victory' | 'defeat' | 'ui' };
+  | { kind: 'sfx'; sound: 'spawn' | 'hit' | 'crit' | 'blocked' | 'arrow' | 'magic' | 'breath' | 'lightning' | 'merge' | 'mythic' | 'drop' | 'coin' | 'era' | 'horn' | 'boss' | 'heal' | 'upgrade' | 'meteor' | 'victory' | 'defeat' | 'ui' };
 
 export interface GlobalRunMods {
   atkPct: number;
@@ -338,6 +338,9 @@ export interface BattleSnapshot {
   eraProgress: number; // 0..1 (time-based)
   xp: number;
   xpToNextEra: number;
+  eraGoldCost: number;
+  canUpgradeEraByXp: boolean;
+  canUpgradeEraByGold: boolean;
   canUpgradeEra: boolean;
   pendingEraChoices: EraChoiceCard[];
   gold: number;
@@ -350,6 +353,7 @@ export interface BattleSnapshot {
   allyCastleMaxHp: number;
   enemyCastleHp: number;
   enemyCastleMaxHp: number;
+  frontlinePct: number;
   allyCount: number;
   enemyCount: number;
   allyCap: number;
@@ -360,7 +364,7 @@ export interface BattleSnapshot {
   rallyMaxCooldown: number;
   autoSpawn: boolean;
   autoMerge: boolean;
-  speedMult: 1 | 2;
+  speedMult: 1 | 2 | 3;
   loadout: string[]; // active unit IDs in dock
   unlockedMythics: string[];
   unlockedMercenaries: string[];
@@ -376,5 +380,6 @@ export interface BattleSnapshot {
   totalFusionsThisRun: number;
   totalMergesThisRun: number;
   bossAlert: string | null;
+  streakBanner: string | null;
   mods: GlobalRunMods;
 }

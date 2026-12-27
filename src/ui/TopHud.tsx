@@ -8,6 +8,7 @@ interface TopHudProps {
   onUpgradeEra: () => void;
   onTogglePause: () => void;
   onToggleSpeed: () => void;
+  onToggleQuickAuto: () => void;
   onOpenGuide: () => void;
   onOpenMenu: () => void;
 }
@@ -19,6 +20,7 @@ export const TopHud: React.FC<TopHudProps> = ({
   onUpgradeEra,
   onTogglePause,
   onToggleSpeed,
+  onToggleQuickAuto,
   onOpenGuide,
   onOpenMenu,
 }) => {
@@ -26,6 +28,16 @@ export const TopHud: React.FC<TopHudProps> = ({
   const enemyPct = Math.round((snap.enemyCastleHp / Math.max(1, snap.enemyCastleMaxHp)) * 100);
   const mins = Math.floor(snap.timeSec / 60);
   const secs = Math.floor(snap.timeSec % 60).toString().padStart(2, '0');
+  const frontPct = Math.round(snap.frontlinePct * 100);
+
+  const eraTopLabel =
+    snap.era >= 5
+      ? 'T5 满纪元'
+      : snap.canUpgradeEraByXp
+        ? `⬆ 免费升T${snap.era + 1}!`
+        : snap.canUpgradeEraByGold
+          ? `⬆ 升T${snap.era + 1} · 🪙${snap.eraGoldCost}`
+          : `T${snap.era} 纪元 · 🪙${snap.eraGoldCost}`;
 
   return (
     <header className="top-hud">
@@ -43,10 +55,10 @@ export const TopHud: React.FC<TopHudProps> = ({
         <button
           className={`era-badge ${snap.canUpgradeEra ? 'ready' : ''}`}
           onClick={onUpgradeEra}
-          title="战功满条或每90秒自动升纪元"
+          title="战功满条免费升本，或随时花金币直接升本；每45秒自动晋升"
           style={{ position: 'relative', overflow: 'hidden' }}
         >
-          <div>{snap.canUpgradeEra ? '点此升本!' : `T${snap.era} 纪元`}</div>
+          <div>{eraTopLabel}</div>
           <div style={{ fontSize: 9.5, opacity: 0.9 }}>{mins}:{secs} · 斩{snap.kills}</div>
           <div
             style={{
@@ -72,6 +84,11 @@ export const TopHud: React.FC<TopHudProps> = ({
         </div>
       </div>
 
+      <div className="frontline-bar" title="战线推进对比">
+        <div className="frontline-fill-ally" style={{ width: `${frontPct}%` }} />
+        <div className="frontline-marker" style={{ left: `${frontPct}%` }} />
+      </div>
+
       <div className="hud-row-res">
         <div className="res-group">
           <span className="res-pill gold">🪙 {snap.gold}</span>
@@ -89,12 +106,15 @@ export const TopHud: React.FC<TopHudProps> = ({
           <button className={`hud-chip ${paused ? 'active' : ''}`} onClick={onTogglePause} title={paused ? '继续' : '暂停'}>
             {paused ? '▶' : '⏸'}
           </button>
-          <button className={`hud-chip ${snap.speedMult === 2 ? 'active' : ''}`} onClick={onToggleSpeed}>
-            {snap.speedMult}×
+          <button className={`hud-chip ${snap.speedMult > 1 ? 'active' : ''}`} onClick={onToggleSpeed} title="切换倍速 1×/2×/3×">
+            ⏩ {snap.speedMult}×
           </button>
-          <button className="hud-chip" onClick={onOpenGuide}>? 说明</button>
-          <button className="hud-chip menu-chip-trigger" onClick={onOpenMenu}>
-            ⚙ 菜单{hasAutoActive && <span className="menu-dot" />}
+          <button className={`hud-chip ${hasAutoActive ? 'auto-on' : ''}`} onClick={onToggleQuickAuto} title="一键开关自动出兵与精英合体">
+            🤖 自动
+          </button>
+          <button className="hud-chip" onClick={onOpenGuide} title="玩法与音效说明">? 百科</button>
+          <button className="hud-chip menu-chip-trigger" onClick={onOpenMenu} title="更多设置">
+            ⚙{hasAutoActive && <span className="menu-dot" />}
           </button>
         </div>
       </div>

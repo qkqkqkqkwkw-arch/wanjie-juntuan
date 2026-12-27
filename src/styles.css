@@ -134,6 +134,35 @@ button:active {
   margin-left: auto;
 }
 
+.frontline-bar {
+  position: relative;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.72), rgba(153, 27, 27, 0.85));
+  overflow: visible;
+  margin: 0 2px;
+}
+
+.frontline-fill-ally {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  transition: width 0.22s ease;
+}
+
+.frontline-marker {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fde047;
+  border: 1px solid #0b1120;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 6px rgba(253, 224, 71, 0.9);
+  transition: left 0.22s ease;
+}
+
 .era-badge {
   min-width: 78px;
   text-align: center;
@@ -216,6 +245,13 @@ button:active {
   color: var(--gold-light);
 }
 
+.hud-chip.auto-on {
+  background: rgba(22, 163, 74, 0.28);
+  border-color: #4ade80;
+  color: #bbf7d0;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.35);
+}
+
 /* ============ FLOATING OVERLAY ============ */
 .floater-layer {
   position: absolute;
@@ -234,6 +270,11 @@ button:active {
   white-space: nowrap;
 }
 
+.floater-text.crit {
+  font-size: 15px;
+  text-shadow: 0 0 10px rgba(250, 204, 21, 0.92), 0 2px 4px rgba(0, 0, 0, 0.95);
+}
+
 .boss-banner {
   position: absolute;
   top: 10px;
@@ -249,6 +290,45 @@ button:active {
   z-index: 15;
   white-space: nowrap;
   box-shadow: 0 4px 16px rgba(220, 38, 38, 0.45);
+}
+
+.streak-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(120, 53, 15, 0.92), rgba(217, 119, 6, 0.94), rgba(120, 53, 15, 0.92));
+  border: 1px solid rgba(253, 224, 71, 0.85);
+  color: #fef9c3;
+  font-size: 12px;
+  font-weight: 900;
+  z-index: 15;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.5);
+  pointer-events: none;
+}
+
+.action-toast {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(245, 158, 11, 0.8);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 800;
+  z-index: 25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
 }
 
 .wave-tag {
@@ -476,6 +556,29 @@ button:active {
 @media (max-width: 540px) and (orientation: portrait) {
   .wave-inline {
     display: none;
+  }
+  .era-badge {
+    min-width: 68px;
+    padding: 2px 5px;
+    font-size: 9.5px;
+  }
+  .hud-row-res {
+    gap: 3px 4px;
+  }
+  .res-group {
+    gap: 3px;
+  }
+  .res-pill {
+    padding: 1px 4px;
+    font-size: 9.5px;
+  }
+  .hud-actions {
+    gap: 2px;
+  }
+  .hud-chip {
+    min-height: 22px;
+    padding: 0 4px;
+    font-size: 9.5px;
   }
 }
 
@@ -841,8 +944,12 @@ button:active {
     top: 84px;
     left: max(10px, var(--safe-left));
   }
-  .boss-banner {
+  .boss-banner,
+  .streak-banner {
     top: 84px;
+  }
+  .action-toast {
+    bottom: 138px;
   }
   .race-grid {
     grid-template-columns: repeat(4, 1fr);
@@ -949,10 +1056,16 @@ button:active {
     top: 72px;
     font-size: 9.5px;
   }
-  .boss-banner {
-    top: 72px;
+  .boss-banner,
+  .streak-banner {
+    top: 74px;
     font-size: 11px;
     padding: 3px 10px;
+  }
+  .action-toast {
+    bottom: 110px;
+    font-size: 10.5px;
+    padding: 4px 10px;
   }
   .title-screen {
     padding: calc(var(--safe-top) + 8px) max(12px, var(--safe-right)) calc(var(--safe-bottom) + 10px) max(12px, var(--safe-left));

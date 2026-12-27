@@ -77,7 +77,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
                 <div className="guide-badge" style={{ background: 'rgba(56, 189, 248, 0.18)', color: '#7dd3fc' }}>T1–T5</div>
                 <div>
                   <strong>纪元与战功进度</strong>
-                  <p>每 90 秒自动升本，杀敌攒满「战功」可提前点顶部中央升本，并 3 选 1 拿强力卡。</p>
+                  <p>45秒自动升本；杀敌攒战功可免费点顶栏「⬆ 升本」，也可随时直接花金币秒升本，高关开局自带更高纪元。</p>
                 </div>
               </div>
               <div className="guide-card">

@@ -102,6 +102,7 @@ export const App: React.FC = () => {
   const [showGuide, setShowGuide] = useState(false);
   const [showBattleMenu, setShowBattleMenu] = useState(false);
   const [showResetPan, setShowResetPan] = useState(false);
+  const [actionToast, setActionToast] = useState<string | null>(null);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<BattleEngine | null>(null);
@@ -113,6 +114,24 @@ export const App: React.FC = () => {
   const showGuideRef = useRef(false);
   const showBattleMenuRef = useRef(false);
   const inspectIdRef = useRef<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setActionToast(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setActionToast(null);
+      toastTimerRef.current = null;
+    }, 2000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const currentAudioMode: AudioMode = save.audioMode ?? (save.muted ? 'muted' : 'full');
 
@@ -368,9 +387,6 @@ export const App: React.FC = () => {
           onStart={() => {
             audioRef.current?.unlock();
             audioRef.current?.play('ui');
-            if (typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 900)) {
-              tryLockLandscapeFullscreen();
-            }
             setInspectId(null);
             setManualPaused(false);
             setShowBattleMenu(false);
@@ -396,13 +412,41 @@ export const App: React.FC = () => {
           snap={snap}
           paused={manualPaused}
           hasAutoActive={snap.autoSpawn || snap.autoMerge}
-          onUpgradeEra={() => { engineRef.current?.triggerEraUpgrade(); refreshSnap(); }}
+          onUpgradeEra={() => {
+            const eng = engineRef.current;
+            if (!eng) return;
+            audioRef.current?.unlock();
+            if (!eng.triggerEraUpgrade()) {
+              if (eng.era >= 5) {
+                showToast('已达最高纪元 T5');
+              } else {
+                const s = eng.getSnapshot();
+                showToast(`升 T${eng.era + 1} 需战功 ${s.xpToNextEra}（当前 ${s.xp}）或金币 🪙${s.eraGoldCost}`);
+              }
+              audioRef.current?.play('blocked');
+            }
+            refreshSnap();
+          }}
           onTogglePause={() => setManualPaused((p) => !p)}
           onToggleSpeed={() => {
-            if (engineRef.current) {
-              engineRef.current.speedMult = engineRef.current.speedMult === 1 ? 2 : 1;
-              refreshSnap();
-            }
+            const eng = engineRef.current;
+            if (!eng) return;
+            eng.speedMult = eng.speedMult === 1 ? 2 : eng.speedMult === 2 ? 3 : 1;
+            audioRef.current?.unlock();
+            audioRef.current?.play('ui');
+            showToast(`已切换至 ${eng.speedMult}× 倍速`);
+            refreshSnap();
+          }}
+          onToggleQuickAuto={() => {
+            const eng = engineRef.current;
+            if (!eng) return;
+            const next = !(eng.autoSpawn || eng.autoMerge);
+            eng.autoSpawn = next;
+            eng.autoMerge = next;
+            audioRef.current?.unlock();
+            audioRef.current?.play('ui');
+            showToast(next ? '🤖 已开启全自动托管（出兵 + 精英合体）' : '已关闭全自动托管');
+            refreshSnap();
           }}
           onOpenGuide={() => {
             audioRef.current?.unlock();
@@ -423,6 +467,7 @@ export const App: React.FC = () => {
           <FloatingOverlay
             snap={snap}
             floaters={floaters}
+            actionToast={actionToast}
             showResetPan={showResetPan}
             isPortrait={isPortrait}
             onRequestLandscape={() => {
@@ -461,6 +506,11 @@ export const App: React.FC = () => {
             audioRef.current?.unlock();
             if (engineRef.current?.summonUnit(id)) trackCodex([id]);
             refreshSnap();
+          }}
+          onCardBlocked={(reason) => {
+            audioRef.current?.unlock();
+            audioRef.current?.play('blocked');
+            showToast(reason);
           }}
           onMerge={(id) => { audioRef.current?.unlock(); engineRef.current?.mergeEliteUnit(id); refreshSnap(); }}
           onUpgrade={(id) => { engineRef.current?.upgradeUnitStar(id); refreshSnap(); }}

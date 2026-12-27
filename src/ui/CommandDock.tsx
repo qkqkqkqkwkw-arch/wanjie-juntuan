@@ -11,6 +11,7 @@ type DockTab = 'summon' | 'upgrade' | 'fusion' | 'codex';
 interface CommandDockProps {
   snap: BattleSnapshot;
   onSummon: (defId: string) => void;
+  onCardBlocked?: (reason: string) => void;
   onMerge: (defId: string) => void;
   onUpgrade: (defId: string) => void;
   onFuse: (recipeId: string) => void;
@@ -21,6 +22,7 @@ interface CommandDockProps {
 export const CommandDock: React.FC<CommandDockProps> = ({
   snap,
   onSummon,
+  onCardBlocked,
   onMerge,
   onUpgrade,
   onFuse,
@@ -102,7 +104,29 @@ export const CommandDock: React.FC<CommandDockProps> = ({
                 <div
                   key={id}
                   className={`unit-card ${def.isMythic ? 'mythic' : ''} ${unlocked ? (canAfford && cd <= 0 ? 'ready' : 'cant-afford') : 'locked'}`}
-                  onClick={() => unlocked && onSummon(id)}
+                  onClick={() => {
+                    if (!unlocked) {
+                      const reqEra = Math.min(def.tier, 4);
+                      const msg = def.isMythic
+                        ? `${def.shortName} 为神话兵种：请先切到「神话合成」锻造解锁`
+                        : `${def.shortName} 需 T${reqEra} 解锁：点顶栏中央「⬆ 升本」花战功或金币立即解锁`;
+                      onCardBlocked?.(msg);
+                      return;
+                    }
+                    if (cd > 0) {
+                      onCardBlocked?.(`${def.shortName} 冷却中（剩余 ${Math.ceil(cd)} 秒）`);
+                      return;
+                    }
+                    if (snap.gold < def.costGold) {
+                      onCardBlocked?.(`金币不足：召唤 ${def.shortName} 需 🪙${def.costGold}（当前 ${snap.gold}）`);
+                      return;
+                    }
+                    if (snap.soul < def.costSoul) {
+                      onCardBlocked?.(`魂晶不足：召唤 ${def.shortName} 需 💎${def.costSoul}（当前 ${snap.soul}）`);
+                      return;
+                    }
+                    onSummon(id);
+                  }}
                   role="button"
                 >
                   <button

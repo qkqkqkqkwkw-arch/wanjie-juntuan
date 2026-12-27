@@ -19,6 +19,8 @@ export const SOUND_GUIDE_ITEMS: SoundGuideItem[] = [
 
 const CUE_ONLY_SOUNDS = new Set([
   'spawn',
+  'crit',
+  'blocked',
   'coin',
   'drop',
   'upgrade',
@@ -122,20 +124,24 @@ export class AudioManager {
     const nowMs = performance.now();
     const minGap =
       sound === 'hit'
-        ? 190
-        : sound === 'arrow'
-          ? 220
-          : sound === 'magic'
-            ? 240
-            : sound === 'lightning'
-              ? 200
-              : sound === 'coin'
-                ? 90
-                : sound === 'spawn'
-                  ? 80
-                  : sound === 'breath'
-                    ? 260
-                    : 45;
+        ? 145
+        : sound === 'crit'
+          ? 130
+          : sound === 'blocked'
+            ? 120
+            : sound === 'arrow'
+              ? 220
+              : sound === 'magic'
+                ? 240
+                : sound === 'lightning'
+                  ? 200
+                  : sound === 'coin'
+                    ? 90
+                    : sound === 'spawn'
+                      ? 80
+                      : sound === 'breath'
+                        ? 260
+                        : 45;
     if (!forcePreview && nowMs - (this.lastPlayed[sound] ?? 0) < minGap) return;
     this.lastPlayed[sound] = nowMs;
 
@@ -154,11 +160,25 @@ export class AudioManager {
         break;
       }
       case 'hit': {
-        // Subtle metallic sword clink + tiny low thud (low background mix)
+        // Weighty chest/shield thump + crisp steel transient
         const j = jitter();
-        this.tone(ctx, dest, null, 'triangle', 1350 * j, 820 * j, 0.05, 0.032, t, 0.002);
-        this.tone(ctx, dest, null, 'sine', 2180 * j, 1600 * j, 0.042, 0.022, t, 0.002);
-        this.tone(ctx, dest, null, 'sine', 360 * j, 150 * j, 0.048, 0.03, t, 0.002);
+        this.tone(ctx, dest, null, 'sine', 175 * j, 55 * j, 0.055, 0.11, t, 0.002);
+        this.tone(ctx, dest, null, 'triangle', 1650 * j, 920 * j, 0.035, 0.05, t, 0.001);
+        this.tone(ctx, dest, null, 'sine', 2600 * j, 1850 * j, 0.032, 0.035, t, 0.001);
+        break;
+      }
+      case 'crit': {
+        // Visceral heavy critical crunch + metallic ring
+        const j = jitter();
+        this.tone(ctx, dest, useReverb, 'sine', 135 * j, 42 * j, 0.09, 0.18, t, 0.002);
+        this.tone(ctx, dest, useReverb, 'triangle', 2200 * j, 1480 * j, 0.08, 0.08, t, 0.001);
+        this.noiseFiltered(ctx, dest, null, 'bandpass', 1800 * j, 650 * j, 0.035, 0.09, t, 1.5);
+        break;
+      }
+      case 'blocked': {
+        // Soft muted low double-knock feedback for locked/unaffordable taps
+        this.tone(ctx, dest, null, 'triangle', 160, 120, 0.045, 0.09, t, 0.002);
+        this.tone(ctx, dest, null, 'triangle', 145, 105, 0.045, 0.075, t + 0.055, 0.002);
         break;
       }
       case 'arrow': {

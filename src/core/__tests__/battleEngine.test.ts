@@ -225,4 +225,41 @@ describe('BattleEngine core gameplay loops', () => {
     expect(huEngine.loadout.length).toBe(7);
     expect(huEngine.loadout[6]).toBe('demon_bull');
   });
+
+  it('supports gold-based era upgrade, higher starting era on later stages, 3x speed substepping, and castle defense turrets', () => {
+    // 1. Gold-based era upgrade with 0 XP
+    const eng1 = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.2 });
+    eng1.xp = 0;
+    eng1.gold = 150;
+    expect(eng1.getSnapshot().canUpgradeEraByGold).toBe(true);
+    expect(eng1.getSnapshot().canUpgradeEraByXp).toBe(false);
+    expect(eng1.triggerEraUpgrade()).toBe(true);
+    expect(eng1.era).toBe(2);
+    expect(eng1.gold).toBe(30);
+    expect(eng1.pendingEraChoices.length).toBe(3);
+
+    // 2. Stage 3 starts at era 2 immediately
+    const eng3 = new BattleEngine({ stageId: 3, faction: 'mixed', save: createDefaultSave(), rng: () => 0.2 });
+    expect(eng3.era).toBe(2);
+
+    // 3. Stage 5 starts at era 3 immediately
+    const eng5 = new BattleEngine({ stageId: 5, faction: 'mixed', save: createDefaultSave(), rng: () => 0.2 });
+    expect(eng5.era).toBe(3);
+
+    // 4. 3x speed substepping runs cleanly
+    eng1.speedMult = 3;
+    const t0 = eng1.timeSec;
+    eng1.step(0.05);
+    expect(eng1.timeSec).toBeCloseTo(t0 + 0.15, 4);
+
+    // 5. Castle defense turret damages enemies within 14m of ally castle
+    const rusher = eng1.spawnUnitById('skeleton_guard', 'enemy', -30, 0)!;
+    rusher.maxHp = 2000;
+    rusher.hp = 2000;
+    const hpStart = rusher.hp;
+    for (let i = 0; i < 40; i++) {
+      eng1.step(0.05);
+    }
+    expect(rusher.hp).toBeLessThan(hpStart);
+  });
 });

@@ -5,6 +5,7 @@ import { FloatingTextScreen } from '../render/BattleScene';
 interface FloatingOverlayProps {
   snap: BattleSnapshot;
   floaters: FloatingTextScreen[];
+  actionToast?: string | null;
   showResetPan: boolean;
   isPortrait?: boolean;
   onRequestLandscape?: () => void;
@@ -20,6 +21,7 @@ interface FloatingOverlayProps {
 export const FloatingOverlay: React.FC<FloatingOverlayProps> = ({
   snap,
   floaters,
+  actionToast,
   showResetPan,
   isPortrait,
   onRequestLandscape,
@@ -56,12 +58,14 @@ export const FloatingOverlay: React.FC<FloatingOverlayProps> = ({
       )}
 
       {snap.bossAlert && <div className="boss-banner">⚠ {snap.bossAlert}</div>}
+      {!snap.bossAlert && snap.streakBanner && <div className="streak-banner">{snap.streakBanner}</div>}
+      {actionToast && <div className="action-toast">{actionToast}</div>}
 
       <div className="floater-layer">
         {floaters.map((f) => (
           <div
             key={f.id}
-            className="floater-text"
+            className={`floater-text ${f.isCrit ? 'crit' : ''}`}
             style={{
               left: `${f.x}px`,
               top: `${f.y}px`,

@@ -31,6 +31,9 @@ export class UnitVisual {
   private eliteHalo: THREE.Mesh | null = null;
   private teamRing: THREE.Mesh;
   private lastWasReady: boolean;
+  private lungeTimer = 0;
+  private recoilTimer = 0;
+  private lastHitFlash = 0;
 
   constructor(unit: UnitInstance, registry: ModelRegistry, castShadow: boolean) {
     this.uid = unit.uid;
@@ -38,6 +41,7 @@ export class UnitVisual {
     this.accentColor = unit.accentColor;
     this.root = new THREE.Group();
     this.modelWrap = new THREE.Group();
+    this.modelWrap.rotation.order = 'YXZ';
     this.root.add(this.modelWrap);
 
     this.lastWasReady = registry.isReady(unit.modelId);
@@ -125,9 +129,29 @@ export class UnitVisual {
     const targetYaw = unit.facing >= 0 ? Math.PI / 2 : -Math.PI / 2;
     this.modelWrap.rotation.y = targetYaw;
 
+    // Trigger clip transitions & re-trigger attack clip on every consecutive attackSeq
+    const desired = unit.dead ? 'death' : unit.animState;
+    const forceAttackReplay = !unit.dead && unit.attackSeq !== this.lastAttackSeq;
+    if (forceAttackReplay) {
+      this.lastAttackSeq = unit.attackSeq;
+      this.currentAnim = 'attack';
+      this.lungeTimer = 0.22;
+      this.playAnim('attack', true);
+    } else if (desired !== this.currentAnim) {
+      this.currentAnim = desired;
+      this.playAnim(desired, false, unit.y > 0.2 && desired === 'move');
+    }
+
+    // Trigger recoil hop on fresh hit flash
+    if (!unit.dead && unit.hitFlashTimer > this.lastHitFlash + 0.03) {
+      this.recoilTimer = 0.18;
+    }
+    this.lastHitFlash = unit.hitFlashTimer;
+    if (this.lungeTimer > 0) this.lungeTimer = Math.max(0, this.lungeTimer - dt);
+    if (this.recoilTimer > 0) this.recoilTimer = Math.max(0, this.recoilTimer - dt);
+
     // Gentle hover bob for airborne dragons / wasps / bats
     const flyBob = unit.y > 0.2 ? Math.sin(elapsed * 3.8 + unit.uid * 1.1) * 0.18 : 0;
-    this.modelWrap.position.y = unit.y + flyBob;
 
     // Normalize relative visual scale (grand-battlefield readability against monumental citadels)
     const relScale = unit.isElite
@@ -137,7 +161,18 @@ export class UnitVisual {
         : unit.isMythic
           ? 1.24
           : Math.max(0.84, Math.min(1.16, unit.scale * 0.9));
-    this.modelWrap.scale.setScalar(relScale);
+
+    const lungeP = this.lungeTimer > 0 && !unit.dead ? Math.sin((this.lungeTimer / 0.22) * Math.PI) : 0;
+    const recoilP = this.recoilTimer > 0 && !unit.dead ? this.recoilTimer / 0.18 : 0;
+    const recoilArc = Math.sin(recoilP * Math.PI);
+
+    let xOff = unit.facing * lungeP * 0.42 - unit.facing * recoilP * 0.30;
+    let yOff = unit.y + flyBob + recoilArc * 0.22;
+    let pitchX = lungeP * 0.24 - recoilP * 0.22; // local +Z is forward after Y=±PI/2
+
+    const sxz = 1 - lungeP * 0.04 + recoilP * 0.16;
+    const sy = 1 + lungeP * 0.06 - recoilP * 0.18;
+    this.modelWrap.scale.set(relScale * sxz, relScale * sy, relScale * sxz);
 
     // Shield sphere visual
     const hasShield = !unit.dead && unit.buffs.shield > 0;
@@ -147,17 +182,6 @@ export class UnitVisual {
       this.shieldBubble.scale.setScalar(Math.max(0.85, this.model.height * relScale * 0.56));
     }
 
-    // Trigger clip transitions & re-trigger attack clip on every consecutive attackSeq
-    const desired = unit.dead ? 'death' : unit.animState;
-    const forceAttackReplay = !unit.dead && unit.attackSeq !== this.lastAttackSeq;
-    if (forceAttackReplay) {
-      this.lastAttackSeq = unit.attackSeq;
-      this.currentAnim = 'attack';
-      this.playAnim('attack', true);
-    } else if (desired !== this.currentAnim) {
-      this.currentAnim = desired;
-      this.playAnim(desired, false, unit.y > 0.2 && desired === 'move');
-    }
     for (const mixer of this.model.mixers) {
       mixer.update(dt);
     }
@@ -172,7 +196,7 @@ export class UnitVisual {
       if (!m.emissive) continue;
       if (flash) {
         m.emissive.setHex(0xffffff);
-        m.emissiveIntensity = 0.88;
+        m.emissiveIntensity = 0.96;
       } else if (isUndying) {
         m.emissive.setHex(0xfde047);
         m.emissiveIntensity = 0.55 + Math.sin(elapsed * 22) * 0.3;
@@ -203,15 +227,23 @@ export class UnitVisual {
       this.hpFg.position.x = -0.54 * (1 - hpRatio);
     }
 
-    // Death sink animation
+    // Death knockback tumble + sink animation
     if (unit.dead) {
       this.teamRing.visible = false;
       this.shieldBubble.visible = false;
       if (this.eliteHalo) this.eliteHalo.visible = false;
-      if (unit.deathTimer > 0.45) {
-        this.modelWrap.position.y -= (unit.deathTimer - 0.45) * 1.5;
+      const tumble = Math.min(1, unit.deathTimer / 0.35);
+      xOff = -unit.facing * tumble * 0.48;
+      pitchX = -tumble * 0.62;
+      if (unit.deathTimer < 0.35) {
+        yOff += Math.sin(tumble * Math.PI) * 0.25;
+      } else {
+        yOff -= (unit.deathTimer - 0.35) * 1.55;
       }
     }
+
+    this.modelWrap.position.set(xOff, yOff, 0);
+    this.modelWrap.rotation.x = pitchX;
   }
 
   private playAnim(slot: string, forceReset = false, fastFly = false): void {
