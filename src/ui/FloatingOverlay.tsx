@@ -38,10 +38,6 @@ export const FloatingOverlay: React.FC<FloatingOverlayProps> = ({
 
   return (
     <>
-      <div className="wave-tag">
-        {snap.stageName} · {snap.waveLabel}
-      </div>
-
       {isPortrait && !hideOrientTip && snap.status === 'playing' && (
         <div className="orient-tip">
           <button className="orient-tip-main" onClick={() => onRequestLandscape?.()}>

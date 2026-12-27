@@ -7,7 +7,7 @@ import { UNIT_LIST } from '../data/units';
 import { STAGE_MAP } from '../data/stages';
 import { ModelRegistry } from '../render/ModelRegistry';
 import { BattleScene, FloatingTextScreen } from '../render/BattleScene';
-import { AudioManager } from '../render/AudioManager';
+import { AudioManager, AudioMode } from '../render/AudioManager';
 import { saveAdapter } from '../services/saveAdapter';
 import { TitleScreen } from './TitleScreen';
 import { TopHud } from './TopHud';
@@ -15,6 +15,8 @@ import { CommandDock } from './CommandDock';
 import { FloatingOverlay } from './FloatingOverlay';
 import { UnitInspectorModal } from './UnitInspectorModal';
 import { EraChoiceModal } from './EraChoiceModal';
+import { GuidePage } from './GuidePage';
+import { BattleMenuModal } from './BattleMenuModal';
 
 const IS_QA_SHOWCASE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa_showcase') === '1';
 const IS_QA_PAUSE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa_pause') === '1';
@@ -97,7 +99,8 @@ export const App: React.FC = () => {
   );
   const [inspectId, setInspectId] = useState<string | null>(null);
   const [manualPaused, setManualPaused] = useState(() => IS_QA_PAUSE);
-  const [confirmExit, setConfirmExit] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const [showBattleMenu, setShowBattleMenu] = useState(false);
   const [showResetPan, setShowResetPan] = useState(false);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
@@ -107,8 +110,11 @@ export const App: React.FC = () => {
   const audioRef = useRef<AudioManager | null>(null);
   const saveRecordedRef = useRef(false);
   const manualPausedRef = useRef(IS_QA_PAUSE);
-  const confirmExitRef = useRef(false);
+  const showGuideRef = useRef(false);
+  const showBattleMenuRef = useRef(false);
   const inspectIdRef = useRef<string | null>(null);
+
+  const currentAudioMode: AudioMode = save.audioMode ?? (save.muted ? 'muted' : 'full');
 
   useEffect(() => {
     const syncOrientation = () => {
@@ -127,8 +133,12 @@ export const App: React.FC = () => {
   }, [manualPaused]);
 
   useEffect(() => {
-    confirmExitRef.current = confirmExit;
-  }, [confirmExit]);
+    showGuideRef.current = showGuide;
+  }, [showGuide]);
+
+  useEffect(() => {
+    showBattleMenuRef.current = showBattleMenu;
+  }, [showBattleMenu]);
 
   useEffect(() => {
     inspectIdRef.current = inspectId;
@@ -138,7 +148,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     const registry = new ModelRegistry();
     const audio = new AudioManager();
-    audio.muted = save.muted;
+    audio.setMode(currentAudioMode);
     registryRef.current = registry;
     audioRef.current = audio;
 
@@ -157,10 +167,11 @@ export const App: React.FC = () => {
   }, []);
 
   const persist = useCallback((updater: (prev: PersistentSave) => PersistentSave) => {
-    if (IS_QA_SHOWCASE) return;
     setSave((prev) => {
       const next = updater(prev);
-      saveAdapter.save(next);
+      if (!IS_QA_SHOWCASE) {
+        saveAdapter.save(next);
+      }
       return next;
     });
   }, []);
@@ -192,7 +203,8 @@ export const App: React.FC = () => {
     engineRef.current = engine;
     saveRecordedRef.current = false;
     setManualPaused(IS_QA_PAUSE);
-    setConfirmExit(false);
+    setShowBattleMenu(false);
+    setShowGuide(false);
     setShowResetPan(false);
 
     const battleScene = new BattleScene(host, registryRef.current, audioRef.current, {
@@ -223,7 +235,8 @@ export const App: React.FC = () => {
 
       const isPaused =
         manualPausedRef.current ||
-        confirmExitRef.current ||
+        showGuideRef.current ||
+        showBattleMenuRef.current ||
         inspectIdRef.current !== null ||
         engine.pendingEraChoices.length > 0;
 
@@ -296,47 +309,83 @@ export const App: React.FC = () => {
     sceneRef.current?.applyQuality(q);
   };
 
-  const handleToggleMute = () => {
-    const nextMuted = !save.muted;
-    if (audioRef.current) audioRef.current.muted = nextMuted;
-    persist((prev) => ({ ...prev, muted: nextMuted }));
+  const handleCycleAudioMode = () => {
+    const next: AudioMode = currentAudioMode === 'full' ? 'cues' : currentAudioMode === 'cues' ? 'muted' : 'full';
+    if (audioRef.current) {
+      audioRef.current.setMode(next);
+      if (next !== 'muted') {
+        audioRef.current.unlock();
+        audioRef.current.play('ui', true);
+      }
+    }
+    persist((prev) => ({ ...prev, audioMode: next, muted: next === 'muted' }));
   };
 
   const refreshSnap = () => {
     if (engineRef.current) setSnap(engineRef.current.getSnapshot());
   };
 
+  const handlePreviewSound = (sound: string) => {
+    audioRef.current?.unlock();
+    audioRef.current?.play(sound, true);
+  };
+
+  const exitToTitle = () => {
+    setShowBattleMenu(false);
+    setShowGuide(false);
+    setManualPaused(false);
+    setInspectId(null);
+    setScreen('title');
+  };
+
   if (screen === 'title') {
     return (
-      <TitleScreen
-        save={save}
-        selectedFaction={selectedFaction}
-        selectedStage={selectedStage}
-        loadingProgress={loadProgress}
-        modelsReady={modelsReady}
-        onSelectFaction={(f) => { setSelectedFaction(f); persist((p) => ({ ...p, lastFaction: f })); }}
-        onSelectStage={setSelectedStage}
-        onBuyTalent={handleBuyTalent}
-        onSetQuality={handleSetQuality}
-        onExportSave={() => saveAdapter.exportCode(save)}
-        onImportSave={(code) => {
-          const imported = saveAdapter.importCode(code);
-          if (!imported) return false;
-          setSave(imported);
-          setSelectedFaction(imported.lastFaction);
-          return true;
-        }}
-        onStart={() => {
-          audioRef.current?.unlock();
-          if (typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 900)) {
-            tryLockLandscapeFullscreen();
-          }
-          setInspectId(null);
-          setManualPaused(false);
-          setConfirmExit(false);
-          setScreen('battle');
-        }}
-      />
+      <>
+        <TitleScreen
+          save={save}
+          selectedFaction={selectedFaction}
+          selectedStage={selectedStage}
+          loadingProgress={loadProgress}
+          modelsReady={modelsReady}
+          onSelectFaction={(f) => { setSelectedFaction(f); persist((p) => ({ ...p, lastFaction: f })); }}
+          onSelectStage={setSelectedStage}
+          onBuyTalent={handleBuyTalent}
+          onSetQuality={handleSetQuality}
+          onExportSave={() => saveAdapter.exportCode(save)}
+          onImportSave={(code) => {
+            const imported = saveAdapter.importCode(code);
+            if (!imported) return false;
+            setSave(imported);
+            setSelectedFaction(imported.lastFaction);
+            audioRef.current?.setMode(imported.audioMode ?? (imported.muted ? 'muted' : 'full'));
+            return true;
+          }}
+          onOpenGuide={() => {
+            audioRef.current?.unlock();
+            audioRef.current?.play('ui');
+            setShowGuide(true);
+          }}
+          onStart={() => {
+            audioRef.current?.unlock();
+            audioRef.current?.play('ui');
+            if (typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 900)) {
+              tryLockLandscapeFullscreen();
+            }
+            setInspectId(null);
+            setManualPaused(false);
+            setShowBattleMenu(false);
+            setShowGuide(false);
+            setScreen('battle');
+          }}
+        />
+        {showGuide && (
+          <GuidePage
+            inBattle={false}
+            onClose={() => setShowGuide(false)}
+            onPreviewSound={handlePreviewSound}
+          />
+        )}
+      </>
     );
   }
 
@@ -345,48 +394,25 @@ export const App: React.FC = () => {
       {snap && (
         <TopHud
           snap={snap}
-          cameraMode={cameraMode}
-          quality={save.quality}
-          muted={save.muted}
           paused={manualPaused}
+          hasAutoActive={snap.autoSpawn || snap.autoMerge}
           onUpgradeEra={() => { engineRef.current?.triggerEraUpgrade(); refreshSnap(); }}
+          onTogglePause={() => setManualPaused((p) => !p)}
           onToggleSpeed={() => {
             if (engineRef.current) {
               engineRef.current.speedMult = engineRef.current.speedMult === 1 ? 2 : 1;
               refreshSnap();
             }
           }}
-          onTogglePause={() => setManualPaused((p) => !p)}
-          onToggleAutoSpawn={() => {
-            if (engineRef.current) {
-              engineRef.current.autoSpawn = !engineRef.current.autoSpawn;
-              refreshSnap();
-            }
+          onOpenGuide={() => {
+            audioRef.current?.unlock();
+            audioRef.current?.play('ui');
+            setShowGuide(true);
           }}
-          onToggleAutoMerge={() => {
-            if (engineRef.current) {
-              engineRef.current.autoMerge = !engineRef.current.autoMerge;
-              refreshSnap();
-            }
-          }}
-          onCycleCamera={() => {
-            const next: CameraMode = cameraMode === 'overview' ? 'follow' : cameraMode === 'follow' ? 'hero' : 'overview';
-            setCameraMode(next);
-            sceneRef.current?.setCameraMode(next);
-          }}
-          onCycleQuality={() => handleSetQuality(save.quality === 'low' ? 'medium' : save.quality === 'medium' ? 'high' : 'low')}
-          onToggleMute={handleToggleMute}
-          onFullscreenLandscape={() => {
-            tryLockLandscapeFullscreen();
-          }}
-          onPauseMenu={() => {
-            if (snap.status === 'playing') {
-              setConfirmExit(true);
-            } else {
-              setInspectId(null);
-              setManualPaused(false);
-              setScreen('title');
-            }
+          onOpenMenu={() => {
+            audioRef.current?.unlock();
+            audioRef.current?.play('ui');
+            setShowBattleMenu(true);
           }}
         />
       )}
@@ -412,21 +438,18 @@ export const App: React.FC = () => {
             onNextStage={snap.stageId < 5 && !snap.isEndless ? () => {
               setInspectId(null);
               setManualPaused(false);
-              setConfirmExit(false);
+              setShowBattleMenu(false);
+              setShowGuide(false);
               setSelectedStage((s) => Math.min(5, s + 1));
             } : undefined}
             onRestart={() => {
               setInspectId(null);
               setManualPaused(false);
-              setConfirmExit(false);
+              setShowBattleMenu(false);
+              setShowGuide(false);
               setRunNonce((n) => n + 1);
             }}
-            onExit={() => {
-              setInspectId(null);
-              setManualPaused(false);
-              setConfirmExit(false);
-              setScreen('title');
-            }}
+            onExit={exitToTitle}
           />
         )}
       </div>
@@ -473,33 +496,52 @@ export const App: React.FC = () => {
         />
       )}
 
-      {confirmExit && (
-        <div className="modal-backdrop" onClick={() => setConfirmExit(false)}>
-          <div className="modal-panel" style={{ textAlign: 'center', maxWidth: 320 }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontSize: 12, color: '#f59e0b', fontWeight: 800 }}>战局进行中</div>
-            <h3 style={{ margin: '4px 0 8px', fontSize: 18 }}>确定撤退返回主界面？</h3>
-            <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 14 }}>
-              当前战局进度将不会保留（已解锁的图鉴与全局精粹不受影响）。
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button className="btn-gold" style={{ flex: 1, minHeight: 40 }} onClick={() => setConfirmExit(false)}>
-                继续战斗
-              </button>
-              <button
-                className="btn-ghost"
-                style={{ flex: 1, minHeight: 40, borderColor: '#ef4444', color: '#fca5a5' }}
-                onClick={() => {
-                  setConfirmExit(false);
-                  setManualPaused(false);
-                  setInspectId(null);
-                  setScreen('title');
-                }}
-              >
-                确认撤退
-              </button>
-            </div>
-          </div>
-        </div>
+      {snap && showBattleMenu && (
+        <BattleMenuModal
+          snap={snap}
+          cameraMode={cameraMode}
+          quality={save.quality}
+          audioMode={currentAudioMode}
+          onClose={() => setShowBattleMenu(false)}
+          onToggleAutoSpawn={() => {
+            if (engineRef.current) {
+              engineRef.current.autoSpawn = !engineRef.current.autoSpawn;
+              refreshSnap();
+            }
+          }}
+          onToggleAutoMerge={() => {
+            if (engineRef.current) {
+              engineRef.current.autoMerge = !engineRef.current.autoMerge;
+              refreshSnap();
+            }
+          }}
+          onSetCameraMode={(mode) => {
+            setCameraMode(mode);
+            sceneRef.current?.setCameraMode(mode);
+          }}
+          onResetPan={() => {
+            sceneRef.current?.resetPan();
+            setShowResetPan(false);
+          }}
+          onCycleQuality={() => handleSetQuality(save.quality === 'low' ? 'medium' : save.quality === 'medium' ? 'high' : 'low')}
+          onCycleAudioMode={handleCycleAudioMode}
+          onFullscreenLandscape={() => {
+            tryLockLandscapeFullscreen();
+          }}
+          onOpenGuide={() => {
+            setShowBattleMenu(false);
+            setShowGuide(true);
+          }}
+          onExitToTitle={exitToTitle}
+        />
+      )}
+
+      {showGuide && (
+        <GuidePage
+          inBattle={true}
+          onClose={() => setShowGuide(false)}
+          onPreviewSound={handlePreviewSound}
+        />
       )}
     </div>
   );

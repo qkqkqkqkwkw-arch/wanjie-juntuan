@@ -1,0 +1,136 @@
+import React, { useState } from 'react';
+import { BattleSnapshot, CameraMode, QualityTier } from '../core/types';
+import { AudioMode } from '../render/AudioManager';
+
+interface BattleMenuModalProps {
+  snap: BattleSnapshot;
+  cameraMode: CameraMode;
+  quality: QualityTier;
+  audioMode: AudioMode;
+  onClose: () => void;
+  onToggleAutoSpawn: () => void;
+  onToggleAutoMerge: () => void;
+  onSetCameraMode: (mode: CameraMode) => void;
+  onResetPan: () => void;
+  onCycleQuality: () => void;
+  onCycleAudioMode: () => void;
+  onFullscreenLandscape: () => void;
+  onOpenGuide: () => void;
+  onExitToTitle: () => void;
+}
+
+export const BattleMenuModal: React.FC<BattleMenuModalProps> = ({
+  snap,
+  cameraMode,
+  quality,
+  audioMode,
+  onClose,
+  onToggleAutoSpawn,
+  onToggleAutoMerge,
+  onSetCameraMode,
+  onResetPan,
+  onCycleQuality,
+  onCycleAudioMode,
+  onFullscreenLandscape,
+  onOpenGuide,
+  onExitToTitle,
+}) => {
+  const [confirmExit, setConfirmExit] = useState(false);
+
+  const qLabel = quality === 'low' ? '流畅' : quality === 'medium' ? '均衡' : '极致';
+  const audioLabel = audioMode === 'full' ? '完整音效' : audioMode === 'cues' ? '仅关键提示' : '静音';
+  const audioIcon = audioMode === 'full' ? '🔊' : audioMode === 'cues' ? '🔔' : '🔇';
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-panel menu-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="row-card-head">
+          <strong style={{ fontSize: 15, color: '#fde68a' }}>⚙ 战术与设置（已暂停）</strong>
+          <button className="btn-ghost" onClick={onClose}>关闭</button>
+        </div>
+
+        <div className="menu-group">
+          <div className="menu-group-label">战斗托管</div>
+          <div className="menu-row">
+            <button
+              className={`menu-chip ${snap.autoSpawn ? 'active' : ''}`}
+              onClick={onToggleAutoSpawn}
+            >
+              🤖 自动出兵：{snap.autoSpawn ? '已开启' : '关闭'}
+            </button>
+            <button
+              className={`menu-chip ${snap.autoMerge ? 'active' : ''}`}
+              onClick={onToggleAutoMerge}
+            >
+              ★ 自动合体：{snap.autoMerge ? '已开启' : '关闭'}
+            </button>
+          </div>
+        </div>
+
+        <div className="menu-group">
+          <div className="menu-group-label">战场视角</div>
+          <div className="menu-row">
+            {([
+              ['overview', '大战场'],
+              ['follow', '前线'],
+              ['hero', '近景'],
+            ] as const).map(([mode, label]) => (
+              <button
+                key={mode}
+                className={`menu-chip ${cameraMode === mode ? 'active' : ''}`}
+                onClick={() => onSetCameraMode(mode)}
+              >
+                {label}
+              </button>
+            ))}
+            <button className="menu-chip" onClick={() => { onResetPan(); onClose(); }}>
+              ⌖ 回正
+            </button>
+          </div>
+        </div>
+
+        <div className="menu-group">
+          <div className="menu-group-label">画面与音效</div>
+          <div className="menu-row">
+            <button className="menu-chip" onClick={onCycleQuality}>
+              🎨 画质：{qLabel}
+            </button>
+            <button className={`menu-chip ${audioMode !== 'muted' ? 'active' : ''}`} onClick={onCycleAudioMode}>
+              {audioIcon} {audioLabel}
+            </button>
+            <button className="menu-chip" onClick={onFullscreenLandscape}>
+              ⛶ 横屏全屏
+            </button>
+          </div>
+        </div>
+
+        <div className="menu-footer">
+          <button className="btn-gold" style={{ flex: 1, minHeight: 38 }} onClick={onClose}>
+            继续战斗
+          </button>
+          <button className="btn-ghost" style={{ minHeight: 38 }} onClick={onOpenGuide}>
+            📖 玩法说明
+          </button>
+          <button
+            className="btn-ghost"
+            style={{
+              minHeight: 38,
+              borderColor: confirmExit ? '#ef4444' : undefined,
+              color: confirmExit ? '#fca5a5' : undefined,
+              background: confirmExit ? 'rgba(127, 29, 29, 0.55)' : undefined,
+            }}
+            onClick={() => {
+              if (!confirmExit) {
+                setConfirmExit(true);
+              } else {
+                onExitToTitle();
+              }
+            }}
+          >
+            {confirmExit ? '确认撤退？再点一次' : '撤退返回主界面'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

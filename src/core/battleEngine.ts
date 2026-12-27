@@ -274,7 +274,7 @@ export class BattleEngine {
     this.events.push({ kind: 'spawn', unitUid: unit.uid, defId: unit.defId, team, isMythic: unit.isMythic, isElite: unit.isElite });
     if (isBoss) {
       this.events.push({ kind: 'pillar', x: unit.x, z: unit.z, color: '#ef4444', radius: 2.6 });
-      this.events.push({ kind: 'sfx', sound: 'horn' });
+      this.events.push({ kind: 'sfx', sound: 'boss' });
       this.bossAlert = `敌军首领降临：${def.name}`;
       this.bossAlertTimer = 4.2;
     }
@@ -497,7 +497,7 @@ export class BattleEngine {
     this.unitLevels[defId] = star + 1;
     this.refreshLiveUnitsStats(defId, `▲ ★${star + 1}`);
     this.events.push({ kind: 'text', x: ALLY_CASTLE_X + 3, y: 3.5, z: 0, text: `▲ ${def.shortName} 升至 ★${star + 1}`, color: '#fbbf24' });
-    this.events.push({ kind: 'sfx', sound: 'merge' });
+    this.events.push({ kind: 'sfx', sound: 'upgrade' });
     return true;
   }
 
@@ -516,6 +516,7 @@ export class BattleEngine {
     slots.push(rune);
     this.unitRunes[defId] = slots;
     this.refreshLiveUnitsStats(defId, '✦ 符文生效');
+    this.events.push({ kind: 'sfx', sound: 'upgrade' });
     return true;
   }
 
@@ -581,7 +582,7 @@ export class BattleEngine {
       this.runeInventory.push(rollRune(e.grantRuneRarity, this.rng));
     }
     this.pendingEraChoices = [];
-    this.events.push({ kind: 'sfx', sound: 'merge' });
+    this.events.push({ kind: 'sfx', sound: 'upgrade' });
     return true;
   }
 
@@ -617,7 +618,7 @@ export class BattleEngine {
   public castHolyRally(): boolean {
     if (this.status !== 'playing' || this.rallyCooldown > 0) return false;
     this.rallyCooldown = this.rallyMaxCooldown;
-    this.events.push({ kind: 'sfx', sound: 'horn' });
+    this.events.push({ kind: 'sfx', sound: 'heal' });
     this.events.push({ kind: 'shockwave', x: 0, z: 0, color: '#4ade80', radius: 12 });
     for (const ally of this.units) {
       if (ally.team !== 'ally' || ally.dead) continue;
@@ -658,6 +659,7 @@ export class BattleEngine {
   private collectDrop(drop: LootDrop): void {
     if (drop.collected) return;
     drop.collected = true;
+    this.events.push({ kind: 'sfx', sound: 'coin' });
     if (drop.type === 'gold') {
       const gained = Math.round(drop.value * (1 + this.mods.goldGainPct));
       this.gold += gained;
@@ -1327,14 +1329,15 @@ export class BattleEngine {
         const r = this.rng();
         if (r < 0.1) {
           this.spawnDrop(unit.x, unit.z, 'core', 1);
+          this.events.push({ kind: 'sfx', sound: 'drop' });
         } else if (r < 0.28) {
           this.spawnDrop(unit.x, unit.z, 'rune', 1, rollRune(undefined, this.rng));
+          this.events.push({ kind: 'sfx', sound: 'drop' });
         } else if (r < 0.58) {
           this.spawnDrop(unit.x, unit.z, 'soul', 6 + this.era * 2);
         } else {
           this.spawnDrop(unit.x, unit.z, 'gold', 22 + this.era * 8);
         }
-        this.events.push({ kind: 'sfx', sound: 'drop' });
       }
     }
   }

@@ -16,6 +16,7 @@ export function createDefaultSave(): PersistentSave {
     lastFaction: 'mixed',
     quality: 'medium',
     muted: false,
+    audioMode: 'full',
   };
 }
 

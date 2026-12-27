@@ -295,7 +295,7 @@ export type BattleEvent =
   | { kind: 'drop'; drop: LootDrop }
   | { kind: 'pickup'; dropId: number; type: DropType; value: number; runeName?: string }
   | { kind: 'shake'; intensity: number }
-  | { kind: 'sfx'; sound: 'spawn' | 'hit' | 'arrow' | 'magic' | 'breath' | 'lightning' | 'merge' | 'mythic' | 'drop' | 'era' | 'horn' | 'meteor' | 'victory' | 'defeat' };
+  | { kind: 'sfx'; sound: 'spawn' | 'hit' | 'arrow' | 'magic' | 'breath' | 'lightning' | 'merge' | 'mythic' | 'drop' | 'coin' | 'era' | 'horn' | 'boss' | 'heal' | 'upgrade' | 'meteor' | 'victory' | 'defeat' | 'ui' };
 
 export interface GlobalRunMods {
   atkPct: number;
@@ -324,6 +324,7 @@ export interface PersistentSave {
   lastFaction: FactionId;
   quality: QualityTier;
   muted: boolean;
+  audioMode?: 'full' | 'cues' | 'muted';
 }
 
 export interface BattleSnapshot {

@@ -440,7 +440,43 @@ button:active {
   display: flex;
   align-items: center;
   justify-content: center;
+  opacity: 0.58;
+  transition: opacity 0.15s ease;
   z-index: 4;
+}
+
+.unit-info-trigger:hover,
+.unit-info-trigger:active {
+  opacity: 1;
+}
+
+.wave-inline {
+  font-size: 10px;
+  color: rgba(226, 232, 240, 0.74);
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.menu-chip-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.menu-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 6px #4ade80;
+}
+
+@media (max-width: 540px) and (orientation: portrait) {
+  .wave-inline {
+    display: none;
+  }
 }
 
 /* Trait pills */
@@ -945,3 +981,248 @@ button:active {
     font-size: 14px;
   }
 }
+
+/* ============ GUIDE PAGE (Dedicated Handbook) ============ */
+.guide-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 7, 18, 0.84);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--safe-top) + 10px) max(12px, var(--safe-right)) calc(var(--safe-bottom) + 10px) max(12px, var(--safe-left));
+  z-index: 80;
+}
+
+.guide-shell {
+  width: 100%;
+  max-width: 820px;
+  height: min(90dvh, 620px);
+  background: #0c1426;
+  border: 1.5px solid var(--gold);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.guide-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px 10px;
+  background: rgba(15, 23, 42, 0.96);
+  border-bottom: 1px solid var(--border-subtle);
+  flex: 0 0 auto;
+}
+
+.guide-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+
+.guide-title {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.guide-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  padding: 7px 12px;
+  background: rgba(11, 17, 32, 0.92);
+  border-bottom: 1px solid var(--border-subtle);
+  flex: 0 0 auto;
+}
+
+.guide-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.guide-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid var(--border-subtle);
+}
+
+.guide-card strong {
+  display: block;
+  font-size: 12.5px;
+  color: #fef3c7;
+  margin-bottom: 3px;
+}
+
+.guide-card p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.guide-badge {
+  flex: 0 0 auto;
+  min-width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+  padding: 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.guide-note {
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #fde68a;
+  background: rgba(66, 32, 6, 0.45);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+.guide-section-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gold-light);
+  margin: 2px 0 6px;
+}
+
+.sound-pill-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.sound-pill-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #f8fafc;
+}
+
+.sound-pill-btn:active {
+  background: rgba(66, 32, 6, 0.65);
+}
+
+/* ============ BATTLE MENU MODAL ============ */
+.menu-modal {
+  max-width: 480px;
+}
+
+.menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.menu-group-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.menu-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.menu-chip {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid var(--border-subtle);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.menu-chip.active {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: var(--gold);
+  color: var(--gold-light);
+}
+
+.menu-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+@media (orientation: portrait) {
+  .guide-grid,
+  .sound-pill-grid {
+    grid-template-columns: 1fr;
+  }
+  .guide-shell {
+    height: 88dvh;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .guide-shell {
+    height: 94dvh;
+  }
+  .guide-header {
+    padding: 8px 12px 6px;
+  }
+  .guide-title {
+    font-size: 15px;
+  }
+  .guide-tabs {
+    padding: 4px 10px;
+  }
+  .guide-body {
+    padding: 8px 10px;
+  }
+  .guide-card {
+    padding: 8px;
+    gap: 8px;
+  }
+  .guide-badge {
+    min-width: 32px;
+    height: 32px;
+    font-size: 14px;
+  }
+  .sound-pill-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .sound-pill-btn {
+    padding: 6px 8px;
+  }
+}
+

@@ -15,6 +15,7 @@ interface TitleScreenProps {
   onSetQuality: (q: QualityTier) => void;
   onExportSave: () => string;
   onImportSave: (code: string) => boolean;
+  onOpenGuide: () => void;
   onStart: () => void;
 }
 
@@ -30,6 +31,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onSetQuality,
   onExportSave,
   onImportSave,
+  onOpenGuide,
   onStart,
 }) => {
   const [showTalents, setShowTalents] = useState(false);
@@ -90,6 +92,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </button>
 
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+        <button
+          className="btn-ghost"
+          style={{ borderColor: '#f59e0b', color: '#fde68a', background: 'rgba(66, 32, 6, 0.45)' }}
+          onClick={onOpenGuide}
+        >
+          📖 玩法说明
+        </button>
         <button className="btn-ghost" onClick={() => setShowTalents(true)}>
           🌟 全族通用天赋 ({ALL_TALENTS.length}项 · 精粹{save.essence})
         </button>

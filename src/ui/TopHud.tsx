@@ -1,47 +1,31 @@
 import React from 'react';
-import { BattleSnapshot, CameraMode, QualityTier } from '../core/types';
+import { BattleSnapshot } from '../core/types';
 
 interface TopHudProps {
   snap: BattleSnapshot;
-  cameraMode: CameraMode;
-  quality: QualityTier;
-  muted: boolean;
   paused: boolean;
+  hasAutoActive: boolean;
   onUpgradeEra: () => void;
-  onToggleSpeed: () => void;
   onTogglePause: () => void;
-  onToggleAutoSpawn: () => void;
-  onToggleAutoMerge: () => void;
-  onCycleCamera: () => void;
-  onCycleQuality: () => void;
-  onToggleMute: () => void;
-  onFullscreenLandscape: () => void;
-  onPauseMenu: () => void;
+  onToggleSpeed: () => void;
+  onOpenGuide: () => void;
+  onOpenMenu: () => void;
 }
 
 export const TopHud: React.FC<TopHudProps> = ({
   snap,
-  cameraMode,
-  quality,
-  muted,
   paused,
+  hasAutoActive,
   onUpgradeEra,
-  onToggleSpeed,
   onTogglePause,
-  onToggleAutoSpawn,
-  onToggleAutoMerge,
-  onCycleCamera,
-  onCycleQuality,
-  onToggleMute,
-  onFullscreenLandscape,
-  onPauseMenu,
+  onToggleSpeed,
+  onOpenGuide,
+  onOpenMenu,
 }) => {
   const allyPct = Math.round((snap.allyCastleHp / Math.max(1, snap.allyCastleMaxHp)) * 100);
   const enemyPct = Math.round((snap.enemyCastleHp / Math.max(1, snap.enemyCastleMaxHp)) * 100);
   const mins = Math.floor(snap.timeSec / 60);
   const secs = Math.floor(snap.timeSec % 60).toString().padStart(2, '0');
-  const camLabel = cameraMode === 'overview' ? '大战场' : cameraMode === 'follow' ? '前线' : '近景';
-  const qLabel = quality === 'low' ? '流畅' : quality === 'medium' ? '均衡' : '极致';
 
   return (
     <header className="top-hud">
@@ -98,6 +82,7 @@ export const TopHud: React.FC<TopHudProps> = ({
               战功 {snap.xp}/{snap.xpToNextEra}
             </span>
           )}
+          <span className="wave-inline">{snap.stageName} · {snap.waveLabel}</span>
         </div>
 
         <div className="hud-actions">
@@ -107,17 +92,10 @@ export const TopHud: React.FC<TopHudProps> = ({
           <button className={`hud-chip ${snap.speedMult === 2 ? 'active' : ''}`} onClick={onToggleSpeed}>
             {snap.speedMult}×
           </button>
-          <button className={`hud-chip ${snap.autoSpawn ? 'active' : ''}`} onClick={onToggleAutoSpawn}>
-            自动兵
+          <button className="hud-chip" onClick={onOpenGuide}>? 说明</button>
+          <button className="hud-chip menu-chip-trigger" onClick={onOpenMenu}>
+            ⚙ 菜单{hasAutoActive && <span className="menu-dot" />}
           </button>
-          <button className={`hud-chip ${snap.autoMerge ? 'active' : ''}`} onClick={onToggleAutoMerge}>
-            自动合
-          </button>
-          <button className="hud-chip" onClick={onCycleCamera}>{camLabel}</button>
-          <button className="hud-chip" onClick={onCycleQuality}>{qLabel}</button>
-          <button className="hud-chip" onClick={onToggleMute}>{muted ? '🔇' : '🔊'}</button>
-          <button className="hud-chip" onClick={onFullscreenLandscape} title="横屏全屏">⛶ 全屏</button>
-          <button className="hud-chip" onClick={onPauseMenu}>返回</button>
         </div>
       </div>
     </header>
