@@ -24,6 +24,7 @@ import { createDefaultSave } from '../../services/saveAdapter';
 import { UNIT_LIST, UNIT_MAP } from '../../data/units';
 import { TRAIT_LIST } from '../../data/traits';
 import { FUSION_RECIPES } from '../../data/fusions';
+import { ALL_TALENTS } from '../../data/races';
 import { rollRune } from '../../data/runes';
 
 const zeroMods = {
@@ -168,5 +169,60 @@ describe('BattleEngine core gameplay loops', () => {
     expect(engine.unitRunes['iron_infantry'].length).toBe(1);
     expect(engine.unequipRune('iron_infantry', starterRune.id)).toBe(true);
     expect(engine.unitRunes['iron_infantry'].length).toBe(0);
+  });
+
+  it('exposes 21 universal talents, increments attackSeq, refreshes live stats on star/rune, and summons mythic on full 8-slot dock', () => {
+    // 1. All 21 talents registered (3 mixed + 6 human + 6 beast + 6 abyss)
+    expect(ALL_TALENTS.length).toBe(21);
+
+    // 2. Live stat refresh on upgradeUnitStar and equipRune/unequipRune
+    const engine = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.1 });
+    engine.gold = 3000;
+    engine.soul = 300;
+    engine.cores = 4;
+    engine.era = 4;
+    expect(engine.loadout.length).toBe(8);
+
+    const aliveInfantry = engine.units.filter((u) => u.team === 'ally' && !u.dead && u.defId === 'iron_infantry');
+    expect(aliveInfantry.length).toBeGreaterThan(0);
+    const hpBefore = aliveInfantry[0].maxHp;
+    const atkBefore = aliveInfantry[0].attack;
+    expect(engine.upgradeUnitStar('iron_infantry')).toBe(true);
+    expect(aliveInfantry[0].maxHp).toBeGreaterThan(hpBefore);
+    expect(aliveInfantry[0].attack).toBeGreaterThan(atkBefore);
+
+    const rune = engine.runeInventory[0];
+    expect(rune).toBeDefined();
+    const hpBeforeRune = aliveInfantry[0].maxHp;
+    expect(engine.equipRune('iron_infantry', rune.id)).toBe(true);
+    expect(aliveInfantry[0].maxHp).toBeGreaterThanOrEqual(hpBeforeRune);
+    expect(engine.unequipRune('iron_infantry', rune.id)).toBe(true);
+
+    // 3. attackSeq increments on unit combat attacks
+    const attacker = aliveInfantry[0];
+    const seqBefore = attacker.attackSeq;
+    const enemy = engine.spawnUnitById('skeleton_guard', 'enemy', attacker.x + 1.0, attacker.z)!;
+    enemy.maxHp = 5000;
+    enemy.hp = 5000;
+    attacker.attackCooldown = 0;
+    engine.step(0.05);
+    expect(attacker.attackSeq).toBeGreaterThan(seqBefore);
+
+    // 4. Full 8-slot dock can still summon unlocked mythic directly after fusion
+    expect(engine.upgradeUnitStar('paladin')).toBe(true);
+    expect(engine.triggerFusion('fuse_holy_arbiter')).toBe(true);
+    expect(engine.unlockedMythics).toContain('holy_arbiter');
+    expect(engine.loadout.includes('holy_arbiter')).toBe(false);
+    engine.unitCooldowns['holy_arbiter'] = 0;
+    const countBefore = engine.units.filter((u) => u.defId === 'holy_arbiter').length;
+    expect(engine.summonUnit('holy_arbiter')).toBe(true);
+    expect(engine.units.filter((u) => u.defId === 'holy_arbiter').length).toBe(countBefore + 1);
+
+    // 5. Dense loadout guard on non-mixed 6-slot faction
+    const huEngine = new BattleEngine({ stageId: 1, faction: 'human', save: createDefaultSave(), rng: () => 0.1 });
+    expect(huEngine.loadout.length).toBe(6);
+    expect(huEngine.setLoadoutSlot(7, 'demon_bull')).toBe(true);
+    expect(huEngine.loadout.length).toBe(7);
+    expect(huEngine.loadout[6]).toBe('demon_bull');
   });
 });

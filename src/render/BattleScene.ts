@@ -479,6 +479,14 @@ export class BattleScene {
     this.manualPanX = 0;
   }
 
+  public isManuallyPanned(): boolean {
+    return Math.abs(this.manualPanX) > 2.5;
+  }
+
+  public resetPan(): void {
+    this.manualPanX = 0;
+  }
+
   public resize(): void {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
@@ -492,6 +500,8 @@ export class BattleScene {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   }
+
+  private castleSmokeTimer = 0;
 
   public sync(engine: BattleEngine, dt: number): void {
     if (this.container.clientWidth !== this.lastWidth || this.container.clientHeight !== this.lastHeight) {
@@ -507,6 +517,9 @@ export class BattleScene {
       } else if (ev.kind === 'shake') {
         this.shakeAmp = Math.max(this.shakeAmp, ev.intensity);
       } else if (ev.kind === 'damage') {
+        if (ev.isCrit) {
+          this.vfx.spawnSparks(ev.x, ev.y - 0.5, ev.z, '#fde047', 6);
+        }
         if (this.floaters.length < 48) {
           const color = ev.isBurn ? '#fb923c' : ev.isCrit ? '#fde047' : ev.damageType === 'magic' ? '#7dd3fc' : ev.damageType === 'true' ? '#ffffff' : ev.damageType === 'siege' ? '#fdba74' : '#f1f5f9';
           this.floaters.push({
@@ -544,11 +557,21 @@ export class BattleScene {
       }
     }
 
-    // Castle subtle hit wobble when low HP
+    // Castle subtle hit wobble & rising embers/smoke when damaged below 55% HP
     const allyRatio = engine.allyCastleHp / Math.max(1, engine.allyCastleMaxHp);
     const enemyRatio = engine.enemyCastleHp / Math.max(1, engine.enemyCastleMaxHp);
     this.allyCastleGroup.rotation.z = allyRatio < 0.35 ? Math.sin(this.elapsed * 9) * 0.015 : 0;
     this.enemyCastleGroup.rotation.z = enemyRatio < 0.35 ? Math.sin(this.elapsed * 9.5) * 0.015 : 0;
+    this.castleSmokeTimer += dt;
+    if (this.castleSmokeTimer >= 0.32) {
+      this.castleSmokeTimer = 0;
+      if (allyRatio < 0.55) {
+        this.vfx.spawnSmoke(ALLY_CASTLE_X - 2.3, 3.8, 0, Math.random() < 0.4);
+      }
+      if (enemyRatio < 0.55) {
+        this.vfx.spawnSmoke(ENEMY_CASTLE_X + 2.0, 4.2, 0, Math.random() < 0.45);
+      }
+    }
 
     // Camera framing adapting cleanly to portrait mobile vs landscape desktop
     const isNarrow = this.container.clientWidth < 680;

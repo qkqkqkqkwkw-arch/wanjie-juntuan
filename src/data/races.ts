@@ -123,6 +123,7 @@ export const RACE_MAP = RACE_LIST.reduce(
 );
 
 export const ALL_TALENTS = [
+  ...RACE_LIST[0].talents,
   ...RACE_LIST[1].talents,
   ...RACE_LIST[2].talents,
   ...RACE_LIST[3].talents,

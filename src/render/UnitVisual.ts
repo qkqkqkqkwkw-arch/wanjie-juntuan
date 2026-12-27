@@ -11,6 +11,7 @@ SHARED_AURA_GEO.rotateX(-Math.PI / 2);
 const SHARED_HP_BG_GEO = new THREE.PlaneGeometry(1.15, 0.14);
 const SHARED_HP_FG_GEO = new THREE.PlaneGeometry(1.08, 0.09);
 const SHARED_HP_BG_MAT = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.78, depthTest: false });
+const SHARED_SHIELD_GEO = new THREE.SphereGeometry(0.85, 14, 12);
 
 export class UnitVisual {
   public uid: number;
@@ -20,7 +21,9 @@ export class UnitVisual {
   private modelId: string;
   private accentColor: string;
   private currentAnim: string = 'move';
+  private lastAttackSeq = 0;
   private baseEmissives: THREE.Color[] = [];
+  private shieldBubble: THREE.Mesh;
   private hpBg: THREE.Mesh;
   private hpFg: THREE.Mesh;
   private hpFgMat: THREE.MeshBasicMaterial;
@@ -41,6 +44,19 @@ export class UnitVisual {
     this.model = registry.instantiate(unit.modelId, unit.accentColor, castShadow);
     this.modelWrap.add(this.model.root);
     this.captureEmissives();
+
+    // Translucent golden-blue bubble visible whenever unit has an active shield
+    const shieldMat = new THREE.MeshBasicMaterial({
+      color: unit.team === 'ally' ? 0xfde68a : 0x7dd3fc,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    this.shieldBubble = new THREE.Mesh(SHARED_SHIELD_GEO, shieldMat);
+    this.shieldBubble.visible = false;
+    this.root.add(this.shieldBubble);
 
     // Faction ground ring (clear blue ally vs crimson enemy readability on mobile)
     const ringColor = unit.team === 'ally' ? (unit.isMythic ? 0xfbbf24 : 0x38bdf8) : (unit.isBoss ? 0xff4500 : 0xef4444);
@@ -117,24 +133,49 @@ export class UnitVisual {
     const relScale = unit.isElite ? 1.56 : unit.isBoss ? 1.48 : unit.isMythic ? 1.42 : Math.max(1.05, Math.min(1.42, unit.scale * 1.15));
     this.modelWrap.scale.setScalar(relScale);
 
-    // Trigger clip transitions
+    // Shield sphere visual
+    const hasShield = !unit.dead && unit.buffs.shield > 0;
+    this.shieldBubble.visible = hasShield;
+    if (hasShield) {
+      this.shieldBubble.position.y = unit.y + flyBob + this.model.height * relScale * 0.48;
+      this.shieldBubble.scale.setScalar(Math.max(0.85, this.model.height * relScale * 0.56));
+    }
+
+    // Trigger clip transitions & re-trigger attack clip on every consecutive attackSeq
     const desired = unit.dead ? 'death' : unit.animState;
-    if (desired !== this.currentAnim) {
+    const forceAttackReplay = !unit.dead && unit.attackSeq !== this.lastAttackSeq;
+    if (forceAttackReplay) {
+      this.lastAttackSeq = unit.attackSeq;
+      this.currentAnim = 'attack';
+      this.playAnim('attack', true);
+    } else if (desired !== this.currentAnim) {
       this.currentAnim = desired;
-      this.playAnim(desired);
+      this.playAnim(desired, false, unit.y > 0.2 && desired === 'move');
     }
     for (const mixer of this.model.mixers) {
       mixer.update(dt);
     }
 
-    // Hit flash feedback
+    // Status-driven emissive feedback: hit flash > undying gold > burn orange > frost ice-blue > base
     const flash = unit.hitFlashTimer > 0 && !unit.dead;
+    const isUndying = !unit.dead && unit.buffs.undyingTimer > 0;
+    const isBurn = !unit.dead && unit.buffs.burnTimer > 0;
+    const isSlow = !unit.dead && unit.buffs.slowTimer > 0;
     for (let i = 0; i < this.model.materials.length; i++) {
       const m = this.model.materials[i];
       if (!m.emissive) continue;
       if (flash) {
         m.emissive.setHex(0xffffff);
-        m.emissiveIntensity = 0.85;
+        m.emissiveIntensity = 0.88;
+      } else if (isUndying) {
+        m.emissive.setHex(0xfde047);
+        m.emissiveIntensity = 0.55 + Math.sin(elapsed * 22) * 0.3;
+      } else if (isBurn) {
+        m.emissive.setHex(0xf97316);
+        m.emissiveIntensity = 0.42;
+      } else if (isSlow) {
+        m.emissive.setHex(0x38bdf8);
+        m.emissiveIntensity = 0.38;
       } else {
         m.emissive.copy(this.baseEmissives[i]);
         m.emissiveIntensity = 1.0;
@@ -159,6 +200,7 @@ export class UnitVisual {
     // Death sink animation
     if (unit.dead) {
       this.teamRing.visible = false;
+      this.shieldBubble.visible = false;
       if (this.eliteHalo) this.eliteHalo.visible = false;
       if (unit.deathTimer > 0.45) {
         this.modelWrap.position.y -= (unit.deathTimer - 0.45) * 1.5;
@@ -166,25 +208,34 @@ export class UnitVisual {
     }
   }
 
-  private playAnim(slot: string): void {
+  private playAnim(slot: string, forceReset = false, fastFly = false): void {
     const actions = this.model.clips[slot] ?? (slot === 'move' ? this.model.clips['idle'] : undefined);
     if (!actions || actions.length === 0) return;
     for (const [k, list] of Object.entries(this.model.clips)) {
       if (k === slot) continue;
-      for (const a of list) a.fadeOut(0.14);
+      for (const a of list) {
+        if (!actions.includes(a)) a.fadeOut(0.12);
+      }
     }
     for (const a of actions) {
-      a.reset().fadeIn(0.12).play();
+      a.timeScale = fastFly ? 1.35 : 1.0;
+      if (forceReset) {
+        a.reset().fadeIn(0.08).play();
+      } else {
+        a.reset().fadeIn(0.12).play();
+      }
     }
   }
 
   private disposeModel(): void {
+    for (const mixer of this.model.mixers) mixer.stopAllAction();
     for (const m of this.model.materials) m.dispose();
   }
 
   public dispose(): void {
     this.disposeModel();
     (this.teamRing.material as THREE.Material).dispose();
+    (this.shieldBubble.material as THREE.Material).dispose();
     if (this.eliteHalo) (this.eliteHalo.material as THREE.Material).dispose();
     this.hpFgMat.dispose();
   }

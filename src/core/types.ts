@@ -251,6 +251,7 @@ export interface UnitInstance {
   traits: TraitId[];
   animState: 'idle' | 'move' | 'attack' | 'death';
   animTimer: number;
+  attackSeq: number;
   attackCooldown: number;
   hitFlashTimer: number;
   deathTimer: number;

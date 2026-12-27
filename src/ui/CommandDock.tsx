@@ -29,6 +29,7 @@ export const CommandDock: React.FC<CommandDockProps> = ({
 }) => {
   const [tab, setTab] = useState<DockTab>('summon');
   const [codexSub, setCodexSub] = useState<'units' | 'traits' | 'matrix'>('units');
+  const [swapSlotIdx, setSwapSlotIdx] = useState<number>(7);
 
   const anyMergeable = Object.values(snap.mergeableByDef).some(Boolean);
   const readyFusionCount = FUSION_RECIPES.filter((r) => {
@@ -46,6 +47,14 @@ export const CommandDock: React.FC<CommandDockProps> = ({
     if (snap.unlockedMercenaries.includes(id)) return true;
     return snap.era >= Math.min(def.tier, 4);
   };
+
+  const reservePool = Array.from(
+    new Set([
+      ...(snap.faction === 'mixed' ? (RACE_MAP.mixed.reserveUnits ?? []) : []),
+      ...snap.unlockedMercenaries,
+      ...snap.unlockedMythics,
+    ]),
+  ).filter((uid) => !snap.loadout.includes(uid) && Boolean(UNIT_MAP[uid]));
 
   return (
     <section className="command-dock">
@@ -165,21 +174,35 @@ export const CommandDock: React.FC<CommandDockProps> = ({
                 </div>
               );
             })}
-            {snap.faction === 'mixed' && RACE_MAP.mixed.reserveUnits && (
+            {reservePool.length > 0 && (
               <div className="row-card">
-                <strong style={{ fontSize: 12, color: '#fde68a' }}>万界自由换将（点击替换第 8 槽）</strong>
+                <div className="row-card-head">
+                  <strong style={{ fontSize: 12, color: '#fde68a' }}>自由换将 / 雇佣与神话替补</strong>
+                  <span style={{ fontSize: 10, color: '#cbd5e1' }}>替换槽 #{swapSlotIdx + 1}</span>
+                </div>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {snap.loadout.map((uid, idx) => (
+                    <button
+                      key={`${uid}-${idx}`}
+                      className={`hud-chip ${swapSlotIdx === idx ? 'active' : ''}`}
+                      onClick={() => setSwapSlotIdx(idx)}
+                    >
+                      {idx + 1}:{UNIT_MAP[uid]?.shortName ?? uid}
+                    </button>
+                  ))}
+                </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                  {RACE_MAP.mixed.reserveUnits.map((uid) => {
+                  {reservePool.map((uid) => {
                     const d = UNIT_MAP[uid];
                     if (!d) return null;
                     return (
                       <button
                         key={uid}
                         className="btn-ghost"
-                        style={{ minHeight: 26, fontSize: 10.5, padding: '2px 7px' }}
-                        onClick={() => onSwapLoadout(7, uid)}
+                        style={{ minHeight: 26, fontSize: 10.5, padding: '2px 7px', borderColor: d.isMythic ? '#f59e0b' : undefined }}
+                        onClick={() => onSwapLoadout(swapSlotIdx, uid)}
                       >
-                        {d.iconEmoji} {d.shortName}
+                        {d.iconEmoji} {d.shortName}{d.isMythic ? '(神话)' : ''}
                       </button>
                     );
                   })}
@@ -195,16 +218,20 @@ export const CommandDock: React.FC<CommandDockProps> = ({
               const res = UNIT_MAP[r.resultUnitId];
               const a = UNIT_MAP[r.ingredientA];
               const b = UNIT_MAP[r.ingredientB];
+              const unlockedMythic = snap.unlockedMythics.includes(r.resultUnitId);
+              const inDock = snap.loadout.includes(r.resultUnitId);
+              const mythicCd = snap.unitCooldowns[r.resultUnitId] ?? 0;
+              const canSummonMythic = unlockedMythic && mythicCd <= 0 && res && snap.gold >= res.costGold && snap.soul >= res.costSoul;
               const okA = (snap.aliveByDef[r.ingredientA] ?? 0) >= r.minLiveEach || (snap.unitLevels[r.ingredientA] ?? 1) >= r.minStarEach;
               const okB = (snap.aliveByDef[r.ingredientB] ?? 0) >= r.minLiveEach || (snap.unitLevels[r.ingredientB] ?? 1) >= r.minStarEach;
               const canPay = snap.gold >= r.costGold && snap.soul >= r.costSoul && snap.cores >= r.costCore;
               const canFuse = okA && okB && canPay;
               return (
-                <div className={`row-card ${canFuse ? 'highlight' : ''}`} key={r.id}>
+                <div className={`row-card ${canFuse || canSummonMythic ? 'highlight' : ''}`} key={r.id}>
                   <div className="row-card-head">
                     <div>
                       <strong style={{ fontSize: 13, color: res?.accentColor ?? '#fde047' }}>
-                        {res?.iconEmoji} {r.name}
+                        {res?.iconEmoji} {r.name} {unlockedMythic && <span style={{ fontSize: 10, color: '#4ade80' }}>[已解锁]</span>}
                       </strong>
                       <div style={{ fontSize: 10.5, color: '#cbd5e1' }}>
                         <span style={{ color: okA ? '#4ade80' : '#fca5a5' }}>{a?.shortName}(场{snap.aliveByDef[r.ingredientA] ?? 0}/★{snap.unitLevels[r.ingredientA] ?? 1})</span>
@@ -212,9 +239,28 @@ export const CommandDock: React.FC<CommandDockProps> = ({
                         <span style={{ color: okB ? '#4ade80' : '#fca5a5' }}>{b?.shortName}(场{snap.aliveByDef[r.ingredientB] ?? 0}/★{snap.unitLevels[r.ingredientB] ?? 1})</span>
                       </div>
                     </div>
-                    <button className="btn-gold" disabled={!canFuse} onClick={() => onFuse(r.id)}>
-                      锻造 🪙{r.costGold}/💎{r.costSoul}/🔥{r.costCore}
-                    </button>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      {unlockedMythic && res && (
+                        <>
+                          <button className="btn-gold" disabled={!canSummonMythic} onClick={() => onSummon(r.resultUnitId)}>
+                            {mythicCd > 0 ? `冷却${Math.ceil(mythicCd)}s` : `出战 🪙${res.costGold}/💎${res.costSoul}`}
+                          </button>
+                          {!inDock && (
+                            <button
+                              className="btn-ghost"
+                              onClick={() => onSwapLoadout(snap.loadout.length < 8 ? snap.loadout.length : 7, r.resultUnitId)}
+                            >
+                              放进出兵栏
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {!unlockedMythic && (
+                        <button className="btn-gold" disabled={!canFuse} onClick={() => onFuse(r.id)}>
+                          锻造 🪙{r.costGold}/💎{r.costSoul}/🔥{r.costCore}
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div style={{ fontSize: 10.5, color: '#94a3b8' }}>{r.description}</div>
                   {res && (

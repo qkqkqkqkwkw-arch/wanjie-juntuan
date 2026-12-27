@@ -209,6 +209,10 @@ export class BattleEngine {
       if (prev) this.loadout[existing] = prev;
       return true;
     }
+    if (index >= this.loadout.length) {
+      this.loadout.push(unitId);
+      return true;
+    }
     this.loadout[index] = unitId;
     return true;
   }
@@ -340,6 +344,7 @@ export class BattleEngine {
       traits,
       animState: 'move',
       animTimer: 0,
+      attackSeq: 0,
       attackCooldown: 0.15,
       hitFlashTimer: 0,
       deathTimer: 0,
@@ -449,6 +454,37 @@ export class BattleEngine {
     return true;
   }
 
+  private refreshLiveUnitsStats(defId: string, label: string): void {
+    const def = UNIT_MAP[defId];
+    if (!def) return;
+    const star = this.unitLevels[defId] ?? 1;
+    const runes = this.unitRunes[defId] ?? [];
+    const eff = computeEffectiveUnitStats(def, star, runes, this.mods);
+
+    for (const u of this.units) {
+      if (u.dead || u.team !== 'ally' || u.defId !== defId) continue;
+      const ratio = u.hp / Math.max(1, u.maxHp);
+      const eliteHpMult = u.isElite ? ELITE_HP_MULT : 1;
+      const eliteAtkMult = u.isElite ? ELITE_ATK_MULT : 1;
+      const traits = [...eff.traits];
+      if ((u.isElite || u.isBoss) && !traits.includes('behemoth_unstoppable')) {
+        traits.push('behemoth_unstoppable');
+      }
+      u.starLevel = star;
+      u.maxHp = Math.round(eff.stats.maxHp * eliteHpMult);
+      u.hp = Math.max(1, Math.min(u.maxHp, Math.round(u.maxHp * ratio)));
+      u.attack = Math.round(eff.stats.attack * eliteAtkMult);
+      u.attackSpeed = eff.stats.attackSpeed;
+      u.armor = eff.stats.armor + (u.isElite ? 14 : 0);
+      u.magicRes = eff.stats.magicRes + (u.isElite ? 10 : 0);
+      u.critChance = eff.stats.critChance;
+      u.mass = eff.stats.mass + (u.isElite ? 60 : 0);
+      u.traits = traits;
+      this.events.push({ kind: 'pillar', x: u.x, z: u.z, color: def.accentColor, radius: 1.0 });
+      this.events.push({ kind: 'text', x: u.x, y: u.y + 2.5, z: u.z, text: label, color: '#fde047' });
+    }
+  }
+
   public upgradeUnitStar(defId: string): boolean {
     const def = UNIT_MAP[defId];
     if (!def) return false;
@@ -459,6 +495,7 @@ export class BattleEngine {
     this.gold -= cost.gold;
     this.soul -= cost.soul;
     this.unitLevels[defId] = star + 1;
+    this.refreshLiveUnitsStats(defId, `▲ ★${star + 1}`);
     this.events.push({ kind: 'text', x: ALLY_CASTLE_X + 3, y: 3.5, z: 0, text: `▲ ${def.shortName} 升至 ★${star + 1}`, color: '#fbbf24' });
     this.events.push({ kind: 'sfx', sound: 'merge' });
     return true;
@@ -478,6 +515,7 @@ export class BattleEngine {
     this.runeInventory.splice(idx, 1);
     slots.push(rune);
     this.unitRunes[defId] = slots;
+    this.refreshLiveUnitsStats(defId, '✦ 符文生效');
     return true;
   }
 
@@ -488,6 +526,7 @@ export class BattleEngine {
     if (idx === -1) return false;
     const [removed] = slots.splice(idx, 1);
     this.runeInventory.push(removed);
+    this.refreshLiveUnitsStats(defId, '符文已卸下');
     return true;
   }
 
@@ -1005,6 +1044,7 @@ export class BattleEngine {
     u.attackCooldown = 1 / as;
     u.animTimer = Math.min(0.45, 0.7 / as);
     u.animState = 'attack';
+    u.attackSeq += 1;
 
     const isCrit = this.rng() < u.critChance;
     const dmg = calcDamage({
@@ -1046,6 +1086,7 @@ export class BattleEngine {
     attacker.attackCooldown = 1 / as;
     attacker.animTimer = Math.min(0.45, 0.7 / as);
     attacker.animState = 'attack';
+    attacker.attackSeq += 1;
     attacker.facing = target.x >= attacker.x ? 1 : -1;
 
     const isMelee = attacker.range < 4.5;

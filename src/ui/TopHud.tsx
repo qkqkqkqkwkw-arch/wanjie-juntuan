@@ -6,8 +6,10 @@ interface TopHudProps {
   cameraMode: CameraMode;
   quality: QualityTier;
   muted: boolean;
+  paused: boolean;
   onUpgradeEra: () => void;
   onToggleSpeed: () => void;
+  onTogglePause: () => void;
   onToggleAutoSpawn: () => void;
   onToggleAutoMerge: () => void;
   onCycleCamera: () => void;
@@ -21,8 +23,10 @@ export const TopHud: React.FC<TopHudProps> = ({
   cameraMode,
   quality,
   muted,
+  paused,
   onUpgradeEra,
   onToggleSpeed,
+  onTogglePause,
   onToggleAutoSpawn,
   onToggleAutoMerge,
   onCycleCamera,
@@ -54,9 +58,21 @@ export const TopHud: React.FC<TopHudProps> = ({
           className={`era-badge ${snap.canUpgradeEra ? 'ready' : ''}`}
           onClick={onUpgradeEra}
           title="战功满条或每90秒自动升纪元"
+          style={{ position: 'relative', overflow: 'hidden' }}
         >
           <div>{snap.canUpgradeEra ? '点此升本!' : `T${snap.era} 纪元`}</div>
           <div style={{ fontSize: 9.5, opacity: 0.9 }}>{mins}:{secs} · 斩{snap.kills}</div>
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              bottom: 0,
+              height: 3,
+              width: `${Math.round(snap.eraProgress * 100)}%`,
+              background: snap.canUpgradeEra ? '#0b1120' : '#38bdf8',
+              transition: 'width 0.2s linear',
+            }}
+          />
         </button>
 
         <div className="castle-bar">
@@ -83,6 +99,9 @@ export const TopHud: React.FC<TopHudProps> = ({
         </div>
 
         <div className="hud-actions">
+          <button className={`hud-chip ${paused ? 'active' : ''}`} onClick={onTogglePause} title={paused ? '继续' : '暂停'}>
+            {paused ? '▶' : '⏸'}
+          </button>
           <button className={`hud-chip ${snap.speedMult === 2 ? 'active' : ''}`} onClick={onToggleSpeed}>
             {snap.speedMult}×
           </button>

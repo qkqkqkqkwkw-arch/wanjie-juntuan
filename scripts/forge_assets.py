@@ -408,6 +408,24 @@ def forge_enemy_fortress():
     orb.data.materials.append(lava_mat)
 
 
+def forge_armored_triceratops():
+    # Reforge upright Bull.glb into armored gunmetal-steel siege beast with glowing gold horns & amber eyes
+    # (Avoids Bull's 100x armature scale inheritance on newly added child primitives)
+    for mat in bpy.data.materials:
+        n = mat.name.lower()
+        if "horn" in n:
+            force_color_material(mat, (1.0, 0.82, 0.28, 1.0), metallic=0.92, roughness=0.2,
+                                 emit_rgba=(1.0, 0.72, 0.18, 1.0), emit_strength=0.95)
+        elif "eye" in n and "white" not in n:
+            force_color_material(mat, (1.0, 0.65, 0.08, 1.0), metallic=0.0, roughness=0.1,
+                                 emit_rgba=(1.0, 0.55, 0.05, 1.0), emit_strength=3.6)
+        elif "main" in n or "body" in n:
+            force_color_material(mat, (0.24, 0.29, 0.36, 1.0), metallic=0.78, roughness=0.32,
+                                 emit_rgba=(0.06, 0.12, 0.2, 1.0), emit_strength=0.15)
+        elif "hoof" in n or "hooves" in n:
+            force_color_material(mat, (0.72, 0.58, 0.24, 1.0), metallic=0.88, roughness=0.26)
+
+
 JOBS = [
     # Characters & Monsters (out_id, src_rel, target_height, forge_fn, notes)
     ("iron_infantry", "kaykit_adventurers/Knight.glb", 1.92, forge_iron_infantry, "KayKit Knight forged into steel-blue Iron Infantry"),
@@ -425,7 +443,7 @@ JOBS = [
     ("horse_dark", "animals_pack/Horse.glb", 2.08, forge_dark_horse, "Quaternius Horse forged into Hell Knight steed"),
     ("wolf", "animals_pack/Wolf.glb", 1.4, None, "Quaternius Wolf mount"),
     ("behemoth", "dinosaurs_pack/Trex.glb", 3.3, None, "Quaternius T-Rex as Ancient Behemoth"),
-    ("triceratops", "dinosaurs_pack/Triceratops.glb", 2.45, None, "Quaternius Triceratops siege tank"),
+    ("triceratops", "animals_pack/Bull.glb", 2.38, forge_armored_triceratops, "Upright Bull forged into Armored 3-Horned Siege Beast (fixes upstream Z-up Triceratops bug)"),
     ("raptor", "dinosaurs_pack/Velociraptor.glb", 1.9, None, "Quaternius Velociraptor"),
     ("spider", "easy_enemies_pack/Spider.glb", 1.25, None, "Quaternius Spider"),
     ("wasp", "easy_enemies_pack/Wasp.glb", 1.55, None, "Quaternius Wasp"),
@@ -452,35 +470,39 @@ COMPOUNDS = {
     "royal_cavalry": {
         "mountModel": "horse_white",
         "riderModel": "paladin",
-        "riderOffsetY": 0.92,
+        "riderOffsetY": 1.16,
         "riderOffsetZ": -0.05,
-        "riderScale": 0.78,
+        "riderScale": 0.72,
         "targetHeight": 2.65,
     },
     "wolf_rider": {
         "mountModel": "wolf",
         "riderModel": "barbarian",
-        "riderOffsetY": 0.62,
-        "riderOffsetZ": -0.08,
-        "riderScale": 0.74,
+        "riderOffsetY": 0.86,
+        "riderOffsetZ": -0.04,
+        "riderScale": 0.72,
         "targetHeight": 2.15,
     },
     "hell_knight": {
         "mountModel": "horse_dark",
         "riderModel": "skeleton_guard",
-        "riderOffsetY": 0.92,
-        "riderOffsetZ": -0.06,
-        "riderScale": 0.8,
+        "riderOffsetY": 1.16,
+        "riderOffsetZ": -0.05,
+        "riderScale": 0.72,
         "targetHeight": 2.7,
     },
     "hell_charger": {
         "mountModel": "demon_bull",
         "riderModel": "paladin",
-        "riderOffsetY": 1.15,
-        "riderOffsetZ": -0.08,
-        "riderScale": 0.8,
+        "riderOffsetY": 1.42,
+        "riderOffsetZ": -0.05,
+        "riderScale": 0.72,
         "targetHeight": 3.05,
     },
+}
+
+YAW_OFFSETS = {
+    "wasp": -1.5708,
 }
 
 
@@ -515,8 +537,7 @@ def main():
         )
         size_b = os.path.getsize(out_path)
         total_bytes += size_b
-        # Detect likely forward yaw for Three.js (+X ally facing)
-        manifest["models"][out_id] = {
+        entry = {
             "file": f"{out_id}.glb",
             "bytes": size_b,
             "tris": bounds["tris"],
@@ -529,6 +550,9 @@ def main():
             "source": src_rel,
             "note": note,
         }
+        if out_id in YAW_OFFSETS:
+            entry["yawOffset"] = YAW_OFFSETS[out_id]
+        manifest["models"][out_id] = entry
         print(f"[FORGED] {out_id}.glb | {size_b/1024:.1f}KB | tris={bounds['tris']} | h={bounds['height']:.2f} | minZ={bounds['minZ']:.2f} | acts={kept_actions}")
 
     manifest["totalBytes"] = total_bytes

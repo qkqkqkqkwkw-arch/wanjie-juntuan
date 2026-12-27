@@ -5,9 +5,12 @@ import { FloatingTextScreen } from '../render/BattleScene';
 interface FloatingOverlayProps {
   snap: BattleSnapshot;
   floaters: FloatingTextScreen[];
+  showResetPan: boolean;
+  onResetPan: () => void;
   onMeteor: () => void;
   onRally: () => void;
   onCollectAll: () => void;
+  onNextStage?: () => void;
   onRestart: () => void;
   onExit: () => void;
 }
@@ -15,20 +18,42 @@ interface FloatingOverlayProps {
 export const FloatingOverlay: React.FC<FloatingOverlayProps> = ({
   snap,
   floaters,
+  showResetPan,
+  onResetPan,
   onMeteor,
   onRally,
   onCollectAll,
+  onNextStage,
   onRestart,
   onExit,
 }) => {
   const meteorReady = snap.commanderCooldown <= 0;
   const rallyReady = snap.rallyCooldown <= 0;
+  const hasNextStage = snap.status === 'victory' && !snap.isEndless && snap.stageId < 5 && Boolean(onNextStage);
 
   return (
     <>
       <div className="wave-tag">
         {snap.stageName} · {snap.waveLabel}
       </div>
+
+      {showResetPan && (
+        <button
+          className="btn-ghost"
+          onClick={onResetPan}
+          style={{
+            position: 'absolute',
+            left: 10,
+            bottom: 12,
+            zIndex: 16,
+            borderColor: '#f59e0b',
+            color: '#fde68a',
+            background: 'rgba(15, 23, 42, 0.92)',
+          }}
+        >
+          ⌖ 回前线
+        </button>
+      )}
 
       {snap.bossAlert && <div className="boss-banner">⚠ {snap.bossAlert}</div>}
 
@@ -82,8 +107,11 @@ export const FloatingOverlay: React.FC<FloatingOverlayProps> = ({
               <div className="stat-box"><div className="stat-val">{snap.totalMergesThisRun}</div><div className="stat-lbl">精英合体</div></div>
               <div className="stat-box"><div className="stat-val">{snap.totalFusionsThisRun}</div><div className="stat-lbl">神话合成</div></div>
             </div>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
-              <button className="btn-gold" style={{ flex: 1, minHeight: 40 }} onClick={onRestart}>再来一局</button>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+              {hasNextStage && (
+                <button className="btn-gold" style={{ flex: 1, minHeight: 40 }} onClick={onNextStage}>下一关 →</button>
+              )}
+              <button className={hasNextStage ? 'btn-ghost' : 'btn-gold'} style={{ flex: 1, minHeight: 40 }} onClick={onRestart}>再来一局</button>
               <button className="btn-ghost" style={{ flex: 1, minHeight: 40 }} onClick={onExit}>返回主界面</button>
             </div>
           </div>

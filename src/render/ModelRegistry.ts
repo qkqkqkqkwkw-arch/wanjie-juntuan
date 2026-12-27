@@ -12,6 +12,7 @@ export interface ModelManifestEntry {
   groundMinY: number;
   targetHeight: number;
   actions: string[];
+  yawOffset?: number;
   source: string;
   note: string;
 }
@@ -45,6 +46,16 @@ interface CachedGltf {
   normScale: number;
   groundOffsetY: number;
   actualHeight: number;
+  yawOffset: number;
+}
+
+function normalizeClipSlot(rawName: string): string | null {
+  const low = rawName.toLowerCase();
+  if (low.startsWith('idle')) return 'idle';
+  if (low.startsWith('move') || low.startsWith('run') || low.startsWith('walk')) return 'move';
+  if (low.startsWith('attack')) return 'attack';
+  if (low.startsWith('death') || low.startsWith('die')) return 'death';
+  return null;
 }
 
 export class ModelRegistry {
@@ -110,12 +121,17 @@ export class ModelRegistry {
         // Measure true mesh bounds (ignoring invisible helpers/bones)
         gltf.scene.updateMatrixWorld(true);
         const box = new THREE.Box3();
+        let hasSkinned = false;
         gltf.scene.traverse((child) => {
           const mesh = child as THREE.Mesh;
           if (mesh.isMesh && mesh.geometry) {
-            if (mesh.name.toLowerCase().startsWith('icosphere')) {
+            const matName = !Array.isArray(mesh.material) ? (mesh.material?.name ?? '').toLowerCase() : '';
+            if (mesh.name.toLowerCase().startsWith('icosphere') && !matName.includes('lavacore') && mesh.parent?.name !== 'AbyssCoreOrb') {
               mesh.visible = false;
               return;
+            }
+            if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+              hasSkinned = true;
             }
             if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
             const gb = mesh.geometry.boundingBox;
@@ -125,14 +141,22 @@ export class ModelRegistry {
             }
           }
         });
-        const rawH = box.isEmpty() ? (entry.rawHeight || 1) : Math.max(0.05, box.max.y - box.min.y);
-        const minY = box.isEmpty() ? 0 : box.min.y;
+        // Quaternius skinned GLBs carry Armature scale=(100..300) while raw vertex coords are already in world meters,
+        // so applying matrixWorld to un-skinned geometry shrinks mounts/beasts 100x-610x. Use Blender's evaluated bounds instead.
+        const useManifestBounds = hasSkinned && entry.rawHeight > 0;
+        const rawH = useManifestBounds
+          ? entry.rawHeight
+          : (box.isEmpty() ? (entry.rawHeight || 1) : Math.max(0.05, box.max.y - box.min.y));
+        const minY = useManifestBounds
+          ? (id === 'ranger' ? Math.max(-0.04, entry.groundMinY) : entry.groundMinY)
+          : (box.isEmpty() ? 0 : box.min.y);
         const normScale = entry.targetHeight / rawH;
         const cached: CachedGltf = {
           gltf,
           normScale,
           groundOffsetY: -minY * normScale,
           actualHeight: entry.targetHeight,
+          yawOffset: entry.yawOffset ?? 0,
         };
         this.cache.set(id, cached);
         return cached;
@@ -195,11 +219,19 @@ export class ModelRegistry {
     const clone = SkeletonUtils.clone(cached.gltf.scene);
     clone.scale.setScalar(cached.normScale);
     clone.position.y = cached.groundOffsetY;
+    if (cached.yawOffset) {
+      clone.rotation.y = cached.yawOffset;
+    }
 
     const materials: THREE.MeshStandardMaterial[] = [];
     clone.traverse((child) => {
       const mesh = child as THREE.Mesh;
       if (mesh.isMesh) {
+        const matName = !Array.isArray(mesh.material) ? (mesh.material?.name ?? '').toLowerCase() : '';
+        if (mesh.name.toLowerCase().startsWith('icosphere') && !matName.includes('lavacore') && mesh.parent?.name !== 'AbyssCoreOrb') {
+          mesh.visible = false;
+          return;
+        }
         mesh.castShadow = castShadow;
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
@@ -209,6 +241,11 @@ export class ModelRegistry {
             const cm = m.clone() as THREE.MeshStandardMaterial;
             if (cm.isMeshStandardMaterial) {
               cm.roughness = Math.min(0.85, cm.roughness ?? 0.55);
+              if (cm.name.toLowerCase().includes('lavacore')) {
+                cm.color.setHex(0xff3b00);
+                cm.emissive.setHex(0xff2200);
+                cm.emissiveIntensity = 1.25;
+              }
               materials.push(cm);
             }
             return cm;
@@ -228,7 +265,8 @@ export class ModelRegistry {
       const mixer = new THREE.AnimationMixer(clone);
       mixers.push(mixer);
       for (const clip of anims) {
-        const slot = clip.name.toLowerCase();
+        const slot = normalizeClipSlot(clip.name);
+        if (!slot) continue;
         const action = mixer.clipAction(clip);
         if (slot === 'death') {
           action.setLoop(THREE.LoopOnce, 1);
@@ -240,6 +278,10 @@ export class ModelRegistry {
           action.setLoop(THREE.LoopRepeat, Infinity);
         }
         (clips[slot] ??= []).push(action);
+      }
+      // Flying units like dragons/bats often only ship idle+attack+death; alias idle -> move
+      if (!clips['move'] && clips['idle']) {
+        clips['move'] = clips['idle'];
       }
       const start = clips['move'] ?? clips['idle'] ?? [];
       for (const a of start) a.play();

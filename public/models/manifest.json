@@ -273,21 +273,21 @@
     },
     "triceratops": {
       "file": "triceratops.glb",
-      "bytes": 217556,
-      "tris": 1332,
-      "rawHeight": 8.9607,
-      "rawWidth": 5.8479,
-      "rawDepth": 20.8397,
-      "groundMinY": -0.1028,
-      "targetHeight": 2.45,
+      "bytes": 346700,
+      "tris": 2418,
+      "rawHeight": 4.5868,
+      "rawWidth": 2.5086,
+      "rawDepth": 8.0588,
+      "groundMinY": -0.0555,
+      "targetHeight": 2.38,
       "actions": [
         "idle",
         "move",
         "attack",
         "death"
       ],
-      "source": "dinosaurs_pack/Triceratops.glb",
-      "note": "Quaternius Triceratops siege tank"
+      "source": "animals_pack/Bull.glb",
+      "note": "Upright Bull forged into Armored 3-Horned Siege Beast (fixes upstream Z-up Triceratops bug)"
     },
     "raptor": {
       "file": "raptor.glb",
@@ -341,7 +341,8 @@
         "death"
       ],
       "source": "easy_enemies_pack/Wasp.glb",
-      "note": "Quaternius Wasp"
+      "note": "Quaternius Wasp",
+      "yawOffset": -1.5708
     },
     "bat": {
       "file": "bat.glb",
@@ -551,35 +552,35 @@
     "royal_cavalry": {
       "mountModel": "horse_white",
       "riderModel": "paladin",
-      "riderOffsetY": 0.92,
+      "riderOffsetY": 1.16,
       "riderOffsetZ": -0.05,
-      "riderScale": 0.78,
+      "riderScale": 0.72,
       "targetHeight": 2.65
     },
     "wolf_rider": {
       "mountModel": "wolf",
       "riderModel": "barbarian",
-      "riderOffsetY": 0.62,
-      "riderOffsetZ": -0.08,
-      "riderScale": 0.74,
+      "riderOffsetY": 0.86,
+      "riderOffsetZ": -0.04,
+      "riderScale": 0.72,
       "targetHeight": 2.15
     },
     "hell_knight": {
       "mountModel": "horse_dark",
       "riderModel": "skeleton_guard",
-      "riderOffsetY": 0.92,
-      "riderOffsetZ": -0.06,
-      "riderScale": 0.8,
+      "riderOffsetY": 1.16,
+      "riderOffsetZ": -0.05,
+      "riderScale": 0.72,
       "targetHeight": 2.7
     },
     "hell_charger": {
       "mountModel": "demon_bull",
       "riderModel": "paladin",
-      "riderOffsetY": 1.15,
-      "riderOffsetZ": -0.08,
-      "riderScale": 0.8,
+      "riderOffsetY": 1.42,
+      "riderOffsetZ": -0.05,
+      "riderScale": 0.72,
       "targetHeight": 3.05
     }
   },
-  "totalBytes": 9818180
+  "totalBytes": 9947324
 }

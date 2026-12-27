@@ -32,6 +32,7 @@ export class VfxManager {
   private drops = new Map<number, DropVisual>();
 
   private sphereGeo = new THREE.SphereGeometry(0.18, 8, 8);
+  private sparkGeo = new THREE.OctahedronGeometry(0.09, 0);
   private arrowGeo = new THREE.ConeGeometry(0.08, 0.72, 5);
   private ringGeo = new THREE.RingGeometry(0.65, 1.0, 24);
   private pillarGeo = new THREE.CylinderGeometry(0.45, 1.1, 14, 16, 1, true);
@@ -44,6 +45,60 @@ export class VfxManager {
     this.arrowGeo.rotateZ(-Math.PI / 2);
     this.ringGeo.rotateX(-Math.PI / 2);
     this.breathGeo.rotateZ(Math.PI / 2);
+  }
+
+  public spawnSparks(x: number, y: number, z: number, color: string, count = 6): void {
+    if (this.effects.length > 90) return;
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+      const mesh = new THREE.Mesh(this.sparkGeo, mat);
+      mesh.position.set(x, y, z);
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const spd = 2.0 + Math.random() * 2.6;
+      const vx = Math.cos(ang) * spd;
+      const vz = Math.sin(ang) * spd;
+      const vy = 2.4 + Math.random() * 2.5;
+      this.scene.add(mesh);
+      this.effects.push({
+        obj: mesh,
+        t: 0,
+        dur: 0.34,
+        update: (p) => {
+          const t = p * 0.34;
+          mesh.position.set(x + vx * t, Math.max(0.05, y + vy * t - 6.5 * t * t), z + vz * t);
+          mesh.scale.setScalar(1 - p * 0.7);
+          mat.opacity = 1 - p;
+        },
+      });
+    }
+  }
+
+  public spawnSmoke(x: number, y: number, z: number, isEmber = false): void {
+    if (this.effects.length > 100) return;
+    const mat = new THREE.MeshBasicMaterial({
+      color: isEmber ? '#fb923c' : '#334155',
+      transparent: true,
+      opacity: isEmber ? 0.85 : 0.45,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(isEmber ? this.sparkGeo : this.sphereGeo, mat);
+    const sx = x + (Math.random() - 0.5) * 1.8;
+    const sz = z + (Math.random() - 0.5) * 1.8;
+    const driftX = (Math.random() - 0.5) * 0.8;
+    const startScale = isEmber ? 1.1 : 2.1 + Math.random() * 1.4;
+    mesh.position.set(sx, y, sz);
+    mesh.scale.setScalar(startScale);
+    this.scene.add(mesh);
+    this.effects.push({
+      obj: mesh,
+      t: 0,
+      dur: isEmber ? 0.9 : 1.4,
+      update: (p) => {
+        mesh.position.set(sx + driftX * p, y + p * (isEmber ? 3.8 : 4.6), sz);
+        mesh.scale.setScalar(isEmber ? startScale * (1 - p * 0.6) : startScale * (1 + p * 0.9));
+        mat.opacity = (1 - p) * (isEmber ? 0.85 : 0.42);
+      },
+    });
   }
 
   public handleEvent(ev: BattleEvent): void {
@@ -106,6 +161,7 @@ export class VfxManager {
         mesh.scale.set(ev.range, 0.95, 1.45);
         mesh.rotation.y = ev.facing > 0 ? 0 : Math.PI;
         this.scene.add(mesh);
+        this.spawnSparks(ev.x + ev.facing * 2.2, ev.y, ev.z, ev.color, 6);
         this.effects.push({
           obj: mesh,
           t: 0,
@@ -157,6 +213,7 @@ export class VfxManager {
         mesh.position.set(ev.x, 7, ev.z);
         mesh.scale.set(ev.radius * 0.65, 1, ev.radius * 0.65);
         this.scene.add(mesh);
+        this.spawnSparks(ev.x, 0.9, ev.z, ev.color, 6);
         this.effects.push({
           obj: mesh,
           t: 0,
@@ -182,6 +239,7 @@ export class VfxManager {
         mesh.position.set(ev.x, 0.14, ev.z);
         mesh.scale.setScalar(0.5);
         this.scene.add(mesh);
+        this.spawnSparks(ev.x, 0.4, ev.z, ev.color, 6);
         this.effects.push({
           obj: mesh,
           t: 0,

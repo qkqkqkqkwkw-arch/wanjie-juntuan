@@ -91,7 +91,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
         <button className="btn-ghost" onClick={() => setShowTalents(true)}>
-          🌟 种族天赋加点 ({save.essence})
+          🌟 全族通用天赋 ({ALL_TALENTS.length}项 · 精粹{save.essence})
         </button>
         <button
           className="btn-ghost"
@@ -105,7 +105,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </div>
 
       <div style={{ textAlign: 'center', fontSize: 10.5, color: '#64748b', lineHeight: 1.4 }}>
-        模型源自 Quaternius &amp; KayKit（CC0-1.0），经 Blender 4.0.2 瘦身锻造（总包 9.36 MB）<br />
+        模型源自 Quaternius &amp; KayKit（CC0-1.0），经 Blender 4.0.2 瘦身锻造<br />
         安卓浏览器菜单可点「添加到主屏幕」作为独立 App 畅玩 · 二期可无缝接入云存档
       </div>
 
@@ -113,7 +113,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         <div className="modal-backdrop" onClick={() => setShowTalents(false)}>
           <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
             <div className="row-card-head">
-              <strong style={{ fontSize: 15, color: '#fde68a' }}>永久天赋树（精粹：{save.essence}）</strong>
+              <strong style={{ fontSize: 15, color: '#fde68a' }}>全族通用永久天赋（精粹：{save.essence}）</strong>
               <button className="btn-ghost" onClick={() => setShowTalents(false)}>关闭</button>
             </div>
             <div className="list-grid">
@@ -121,7 +121,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 const rank = save.talentRanks[t.id] ?? 0;
                 const cost = t.costEssence * (rank + 1);
                 const maxed = rank >= t.maxRank;
-                const facLabel = t.faction === 'human' ? '圣辉' : t.faction === 'beast' ? '兽潮' : '深渊';
+                const facLabel = t.id.startsWith('mx_') ? '通用' : t.faction === 'human' ? '圣辉' : t.faction === 'beast' ? '兽潮' : '深渊';
                 return (
                   <div className="row-card" key={t.id}>
                     <div className="row-card-head">
