@@ -4,7 +4,7 @@
   "description": "安卓优先 3D 魔幻军团召唤对推网页游戏，24 兵种、20 语义词条、符文镶嵌与跨阶神话合成。",
   "start_url": "./",
   "display": "standalone",
-  "orientation": "any",
+  "orientation": "landscape",
   "theme_color": "#0f172a",
   "background_color": "#0b1120",
   "icons": [

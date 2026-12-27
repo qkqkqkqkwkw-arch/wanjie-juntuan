@@ -40,7 +40,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   return (
     <div className="title-screen">
       <div className="title-hero">
-        <div className="title-kicker">3D 魔幻军团召唤对推 · 安卓优先</div>
+        <div className="title-kicker">3D 史诗横屏大战场 · 安卓 / 电脑自适应</div>
         <h1 className="title-main">万界军团：纪元对推</h1>
         <p className="title-sub">24兵种 · 20词条 · 符文镶嵌 · 三合一 · 6神话合成</p>
       </div>

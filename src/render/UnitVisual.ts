@@ -69,7 +69,7 @@ export class UnitVisual {
     });
     this.teamRing = new THREE.Mesh(SHARED_RING_GEO, ringMat);
     this.teamRing.position.y = 0.04;
-    this.teamRing.scale.setScalar(Math.max(0.9, unit.scale * 0.88));
+    this.teamRing.scale.setScalar(Math.max(0.75, unit.scale * 0.72));
     this.root.add(this.teamRing);
 
     if (unit.isElite || unit.isMythic || unit.isBoss) {
@@ -83,7 +83,7 @@ export class UnitVisual {
       });
       this.eliteHalo = new THREE.Mesh(SHARED_AURA_GEO, auraMat);
       this.eliteHalo.position.y = 0.06;
-      this.eliteHalo.scale.setScalar(unit.scale * 0.95);
+      this.eliteHalo.scale.setScalar(unit.scale * 0.82);
       this.root.add(this.eliteHalo);
     }
 
@@ -129,8 +129,14 @@ export class UnitVisual {
     const flyBob = unit.y > 0.2 ? Math.sin(elapsed * 3.8 + unit.uid * 1.1) * 0.18 : 0;
     this.modelWrap.position.y = unit.y + flyBob;
 
-    // Normalize relative visual scale (bold hero readability on Android screens)
-    const relScale = unit.isElite ? 1.56 : unit.isBoss ? 1.48 : unit.isMythic ? 1.42 : Math.max(1.05, Math.min(1.42, unit.scale * 1.15));
+    // Normalize relative visual scale (grand-battlefield readability against monumental citadels)
+    const relScale = unit.isElite
+      ? 1.34
+      : unit.isBoss
+        ? 1.28
+        : unit.isMythic
+          ? 1.24
+          : Math.max(0.84, Math.min(1.16, unit.scale * 0.9));
     this.modelWrap.scale.setScalar(relScale);
 
     // Shield sphere visual

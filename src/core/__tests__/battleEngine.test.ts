@@ -19,7 +19,7 @@ import {
   getThornsReflect,
   getTreasureHunterBonus,
 } from '../traits';
-import { BattleEngine } from '../battleEngine';
+import { BattleEngine, ENEMY_CASTLE_X } from '../battleEngine';
 import { createDefaultSave } from '../../services/saveAdapter';
 import { UNIT_LIST, UNIT_MAP } from '../../data/units';
 import { TRAIT_LIST } from '../../data/traits';
@@ -154,7 +154,7 @@ describe('BattleEngine core gameplay loops', () => {
 
     // Verify natural victory condition when enemy castle falls
     engine.enemyCastleHp = 1;
-    engine.spawnUnitById('calamity_dragon', 'ally', 26, 0);
+    engine.spawnUnitById('calamity_dragon', 'ally', ENEMY_CASTLE_X - 3, 0);
     for (let i = 0; i < 60 && engine.status === 'playing'; i++) {
       engine.step(0.05);
     }

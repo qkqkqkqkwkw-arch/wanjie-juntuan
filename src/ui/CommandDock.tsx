@@ -57,19 +57,30 @@ export const CommandDock: React.FC<CommandDockProps> = ({
   ).filter((uid) => !snap.loadout.includes(uid) && Boolean(UNIT_MAP[uid]));
 
   return (
-    <section className="command-dock">
+    <section className={`command-dock ${tab !== 'summon' ? 'drawer-open' : ''}`}>
       <div className="dock-tabs">
         <button className={`dock-tab ${tab === 'summon' ? 'active' : ''}`} onClick={() => setTab('summon')}>
           出兵 {anyMergeable && <span className="tab-dot" />}
         </button>
-        <button className={`dock-tab ${tab === 'upgrade' ? 'active' : ''}`} onClick={() => setTab('upgrade')}>
+        <button
+          className={`dock-tab ${tab === 'upgrade' ? 'active' : ''}`}
+          onClick={() => setTab(tab === 'upgrade' ? 'summon' : 'upgrade')}
+        >
           强化·词条 {snap.runeInventory.length > 0 && <span className="tab-dot" />}
+          {tab === 'upgrade' && <span style={{ fontSize: 10, opacity: 0.78 }}>✕</span>}
         </button>
-        <button className={`dock-tab ${tab === 'fusion' ? 'active' : ''}`} onClick={() => setTab('fusion')}>
+        <button
+          className={`dock-tab ${tab === 'fusion' ? 'active' : ''}`}
+          onClick={() => setTab(tab === 'fusion' ? 'summon' : 'fusion')}
+        >
           神话合成 {readyFusionCount > 0 && <span style={{ fontSize: 10 }}>({readyFusionCount})</span>}
+          {tab === 'fusion' && <span style={{ fontSize: 10, opacity: 0.78 }}>✕</span>}
         </button>
-        <button className={`dock-tab ${tab === 'codex' ? 'active' : ''}`} onClick={() => setTab('codex')}>
-          图鉴·克制
+        <button
+          className={`dock-tab ${tab === 'codex' ? 'active' : ''}`}
+          onClick={() => setTab(tab === 'codex' ? 'summon' : 'codex')}
+        >
+          图鉴·克制 {tab === 'codex' && <span style={{ fontSize: 10, opacity: 0.78 }}>✕</span>}
         </button>
       </div>
 

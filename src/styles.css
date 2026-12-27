@@ -16,6 +16,8 @@
   --heal: #4ade80;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 
 * {
@@ -670,15 +672,141 @@ button:active {
 .stat-val { font-size: 14px; font-weight: 900; color: #f8fafc; }
 .stat-lbl { font-size: 10px; color: var(--muted); }
 
-/* ============ DESKTOP / LANDSCAPE ADAPTIVE ============ */
-@media (min-width: 900px) and (orientation: landscape) {
+.reset-pan-btn {
+  position: absolute;
+  left: max(10px, var(--safe-left));
+  bottom: 12px;
+  z-index: 16;
+  border-color: #f59e0b;
+  color: #fde68a;
+  background: rgba(15, 23, 42, 0.92);
+}
+
+.orient-tip {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(245, 158, 11, 0.65);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  z-index: 18;
+  white-space: nowrap;
+}
+
+.orient-tip-main {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fde68a;
+  padding: 2px 4px;
+}
+
+.orient-tip-close {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ============ PORTRAIT ADAPTIVE ============ */
+@media (orientation: portrait) {
   .command-dock {
-    height: 224px;
-    min-height: 200px;
-    max-height: 236px;
+    height: 33dvh;
+    min-height: 218px;
+    max-height: 280px;
+  }
+  .wave-tag {
+    top: 38px;
+  }
+}
+
+/* ============ LANDSCAPE FULL-BLEED GRAND BATTLEFIELD ============ */
+@media (orientation: landscape) {
+  .battlefield-wrap {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    min-height: 0;
+    z-index: 1;
+  }
+  .top-hud {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: calc(var(--safe-top) + 5px) max(10px, var(--safe-right)) 10px max(10px, var(--safe-left));
+    background: linear-gradient(180deg, rgba(6, 10, 22, 0.88) 0%, rgba(6, 10, 22, 0.52) 78%, transparent 100%);
+    border-bottom: none;
+    pointer-events: none;
+  }
+  .top-hud .era-badge,
+  .top-hud .hud-actions,
+  .top-hud button {
+    pointer-events: auto;
+  }
+  .command-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: auto;
+    min-height: 0;
+    max-height: 132px;
+    padding: 0 max(8px, var(--safe-right)) var(--safe-bottom) max(8px, var(--safe-left));
+    background: rgba(8, 13, 26, 0.80);
+    backdrop-filter: blur(6px);
+    border-top: 1px solid rgba(245, 158, 11, 0.35);
+    transition: max-height 0.16s ease, height 0.16s ease;
+  }
+  .command-dock.drawer-open {
+    height: 48dvh;
+    max-height: 360px;
+    background: rgba(11, 17, 32, 0.94);
+  }
+  .command-dock:not(.drawer-open) .dock-body {
+    overflow-y: hidden;
+  }
+  .dock-tabs {
+    padding: 4px 4px 3px;
+  }
+  .dock-body {
+    padding: 4px 4px 6px;
   }
   .summon-grid {
     grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+  }
+  .unit-card {
+    min-height: 66px;
+    padding: 4px 3px 3px;
+  }
+  .unit-emoji {
+    font-size: 20px;
+  }
+  .fab-column {
+    bottom: 122px;
+    right: max(10px, var(--safe-right));
+  }
+  .reset-pan-btn {
+    bottom: 122px;
+    left: max(10px, var(--safe-left));
+  }
+  .wave-tag {
+    top: 84px;
+    left: max(10px, var(--safe-left));
+  }
+  .boss-banner {
+    top: 84px;
   }
   .race-grid {
     grid-template-columns: repeat(4, 1fr);
@@ -690,9 +818,130 @@ button:active {
     max-width: 1020px;
     margin: 0 auto;
     justify-content: center;
+    padding: calc(var(--safe-top) + 12px) max(14px, var(--safe-right)) calc(var(--safe-bottom) + 14px) max(14px, var(--safe-left));
   }
   .list-grid.cols-2 {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ============ MOBILE LANDSCAPE COMPACT (e.g. 844×390, 812×375, 915×412) ============ */
+@media (orientation: landscape) and (max-height: 560px) {
+  .top-hud {
+    padding: calc(var(--safe-top) + 3px) max(8px, var(--safe-right)) 6px max(8px, var(--safe-left));
+    gap: 3px;
+  }
+  .castle-bar-head {
+    font-size: 10px;
+  }
+  .bar-track {
+    height: 6px;
+  }
+  .era-badge {
+    min-width: 68px;
+    padding: 2px 6px;
+    font-size: 10px;
+  }
+  .res-pill {
+    padding: 1px 5px;
+    font-size: 10px;
+  }
+  .hud-chip {
+    min-height: 21px;
+    padding: 0 5px;
+    font-size: 10px;
+  }
+  .command-dock {
+    max-height: 102px;
+  }
+  .command-dock.drawer-open {
+    height: 62dvh;
+    max-height: 260px;
+  }
+  .dock-tabs {
+    padding: 3px 4px 2px;
+  }
+  .dock-tab {
+    min-height: 24px;
+    font-size: 11px;
+  }
+  .dock-body {
+    padding: 3px 4px 4px;
+  }
+  .unit-card {
+    min-height: 54px;
+    padding: 3px 3px 2px;
+    border-radius: 8px;
+  }
+  .unit-emoji {
+    font-size: 17px;
+  }
+  .unit-name {
+    font-size: 10px;
+  }
+  .unit-costs {
+    font-size: 8.5px;
+  }
+  .unit-info-trigger {
+    width: 15px;
+    height: 15px;
+    font-size: 9px;
+  }
+  .merge-btn {
+    padding: 1px 4px;
+    font-size: 8.5px;
+  }
+  .fab-column {
+    bottom: 106px;
+    gap: 5px;
+  }
+  .reset-pan-btn {
+    bottom: 106px;
+  }
+  .fab-btn {
+    min-width: 48px;
+    height: 34px;
+    padding: 0 7px;
+    font-size: 10px;
+    border-radius: 9px;
+  }
+  .fab-cd {
+    font-size: 9px;
+  }
+  .wave-tag {
+    top: 72px;
+    font-size: 9.5px;
+  }
+  .boss-banner {
+    top: 72px;
+    font-size: 11px;
+    padding: 3px 10px;
+  }
+  .title-screen {
+    padding: calc(var(--safe-top) + 8px) max(12px, var(--safe-right)) calc(var(--safe-bottom) + 10px) max(12px, var(--safe-left));
+    gap: 7px;
+    justify-content: flex-start;
+  }
+  .title-hero {
+    gap: 2px;
+  }
+  .title-main {
+    font-size: 20px;
+  }
+  .title-kicker,
+  .title-sub {
+    font-size: 10px;
+  }
+  .race-card {
+    padding: 6px 7px;
+    gap: 2px;
+  }
+  .stage-btn {
+    padding: 5px 4px;
+  }
+  .start-cta {
+    min-height: 36px;
+    font-size: 14px;
   }
 }

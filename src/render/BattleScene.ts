@@ -45,7 +45,7 @@ export class BattleScene {
   private floaters: FloatingWorldItem[] = [];
   private floaterSeq = 1;
 
-  public cameraMode: CameraMode = 'follow';
+  public cameraMode: CameraMode = 'overview';
   private manualPanX = 0;
   private userZoom = 1.0;
   private currentFocusX = 0;
@@ -85,15 +85,15 @@ export class BattleScene {
     this.onFloaters = opts?.onFloaters;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2('#1f2a44', 0.0115);
+    this.scene.fog = new THREE.FogExp2('#1f2a44', 0.0062);
 
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
     this.lastWidth = w;
     this.lastHeight = h;
-    const initialFov = w < 680 ? 44 : 40;
-    this.camera = new THREE.PerspectiveCamera(initialFov, w / h, 0.5, 220);
-    this.camera.position.set(0, 10.2, 21.5);
+    const initialFov = w < h ? 48 : 42;
+    this.camera = new THREE.PerspectiveCamera(initialFov, w / h, 0.5, 380);
+    this.camera.position.set(0, 24, 56);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: this.quality !== 'low', powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -117,15 +117,15 @@ export class BattleScene {
     this.scene.add(hemi);
 
     this.sunLight = new THREE.DirectionalLight('#ffe4b8', 2.15);
-    this.sunLight.position.set(-18, 34, 24);
+    this.sunLight.position.set(-26, 46, 36);
     this.sunLight.castShadow = this.quality !== 'low';
     this.sunLight.shadow.mapSize.set(1024, 1024);
-    this.sunLight.shadow.camera.left = -38;
-    this.sunLight.shadow.camera.right = 38;
-    this.sunLight.shadow.camera.top = 18;
-    this.sunLight.shadow.camera.bottom = -18;
+    this.sunLight.shadow.camera.left = -54;
+    this.sunLight.shadow.camera.right = 54;
+    this.sunLight.shadow.camera.top = 26;
+    this.sunLight.shadow.camera.bottom = -26;
     this.sunLight.shadow.camera.near = 4;
-    this.sunLight.shadow.camera.far = 90;
+    this.sunLight.shadow.camera.far = 135;
     this.sunLight.shadow.bias = -0.0005;
     this.scene.add(this.sunLight);
     this.applyQuality(this.quality);
@@ -155,17 +155,20 @@ export class BattleScene {
         ctx.fillRect((col * 32 + offset) % 512 + 2, row * 32 + 2, 28, 28);
       }
     }
-    // Center gilded battle lane stripe
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
-    ctx.fillRect(0, 58, 512, 12);
+    // Center gilded battle lane stripe + subtle flank lane dividers
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.24)';
+    ctx.fillRect(0, 56, 512, 16);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(0, 26, 512, 3);
+    ctx.fillRect(0, 99, 512, 3);
     // Soft darkened curbs
-    ctx.fillStyle = 'rgba(20, 16, 12, 0.45)';
+    ctx.fillStyle = 'rgba(20, 16, 12, 0.48)';
     ctx.fillRect(0, 0, 512, 8);
     ctx.fillRect(0, 120, 512, 8);
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.repeat.set(5, 1);
+    tex.repeat.set(7, 1);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
@@ -189,14 +192,14 @@ export class BattleScene {
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(14, 10);
+    tex.repeat.set(22, 16);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
 
   private buildSkyAndEnvironment(): void {
     // Twilight gradient sky dome shader
-    const skyGeo = new THREE.SphereGeometry(160, 24, 16);
+    const skyGeo = new THREE.SphereGeometry(260, 24, 16);
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -228,17 +231,17 @@ export class BattleScene {
 
     // Sun glow disc with soft outer atmospheric halo positioned off-left away from enemy tower
     const sunHalo = new THREE.Mesh(
-      new THREE.CircleGeometry(18, 28),
+      new THREE.CircleGeometry(24, 28),
       new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.14, fog: false }),
     );
-    sunHalo.position.set(-28, 19, -110);
+    sunHalo.position.set(-38, 28, -165);
     this.scene.add(sunHalo);
 
     const sunDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(9, 24),
+      new THREE.CircleGeometry(12, 24),
       new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.56, fog: false }),
     );
-    sunDisc.position.set(-28, 19, -108);
+    sunDisc.position.set(-38, 28, -162);
     this.scene.add(sunDisc);
 
     // Wide battlefield valley seamlessly dissolving into horizon fog
@@ -247,7 +250,7 @@ export class BattleScene {
       roughness: 0.94,
       metalness: 0.03,
     });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 180), groundMat);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(360, 260), groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.02;
     ground.receiveShadow = true;
@@ -258,7 +261,7 @@ export class BattleScene {
       roughness: 0.88,
       metalness: 0.06,
     });
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(72, 11.4), roadMat);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(96, 15.8), roadMat);
     road.rotation.x = -Math.PI / 2;
     road.position.y = 0.01;
     road.receiveShadow = true;
@@ -266,15 +269,16 @@ export class BattleScene {
 
     // Subtle stone lane borders & center skirmish emblem
     const trimMat = new THREE.MeshStandardMaterial({ color: '#7a6c56', roughness: 0.82 });
-    for (const zOff of [-5.8, 5.8]) {
-      const border = new THREE.Mesh(new THREE.BoxGeometry(70, 0.24, 0.48), trimMat);
-      border.position.set(0, 0.08, zOff);
+    for (const zOff of [-8.1, 8.1]) {
+      const border = new THREE.Mesh(new THREE.BoxGeometry(94, 0.28, 0.56), trimMat);
+      border.position.set(0, 0.1, zOff);
       border.receiveShadow = true;
       this.scene.add(border);
     }
 
-    // Four medieval stone torch pillars lining the north road curb for depth and warmth
+    // Six war-brazier + faction banner posts lining the north road curb so territory halves read clearly from afar
     const pillarMat = new THREE.MeshStandardMaterial({ color: '#57534e', roughness: 0.85, metalness: 0.1 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.55, metalness: 0.5 });
     const flameMat = new THREE.MeshBasicMaterial({ color: '#fb923c' });
     const flameGlowMat = new THREE.MeshBasicMaterial({
       color: '#f59e0b',
@@ -283,32 +287,42 @@ export class BattleScene {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    for (const tx of [-18, -6, 6, 18]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.0, 6), pillarMat);
-      post.position.set(tx, 1.0, -6.2);
+    const allyBannerMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.72, side: THREE.DoubleSide });
+    const enemyBannerMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.72, side: THREE.DoubleSide });
+    for (const tx of [-30, -18, -6, 6, 18, 30]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 2.2, 6), pillarMat);
+      post.position.set(tx, 1.1, -8.6);
       post.castShadow = true;
       this.scene.add(post);
-      const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.22, 0.28, 6), pillarMat);
-      brazier.position.set(tx, 2.06, -6.2);
+      const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.24, 0.3, 6), pillarMat);
+      brazier.position.set(tx, 2.28, -8.6);
       this.scene.add(brazier);
-      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), flameMat);
-      flame.position.set(tx, 2.34, -6.2);
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), flameMat);
+      flame.position.set(tx, 2.58, -8.6);
       this.scene.add(flame);
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), flameGlowMat);
-      halo.position.set(tx, 2.34, -6.2);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.62, 8, 8), flameGlowMat);
+      halo.position.set(tx, 2.58, -8.6);
       this.scene.add(halo);
+
+      const poleX = tx + (tx < 0 ? 1.15 : -1.15);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.6, 5), poleMat);
+      pole.position.set(poleX, 1.8, -8.6);
+      this.scene.add(pole);
+      const pennant = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.6), tx < 0 ? allyBannerMat : enemyBannerMat);
+      pennant.position.set(poleX + (tx < 0 ? 0.45 : -0.45), 2.75, -8.6);
+      this.scene.add(pennant);
     }
 
     const midLine = new THREE.Mesh(
-      new THREE.RingGeometry(2.1, 2.55, 32),
-      new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.34, side: THREE.DoubleSide }),
+      new THREE.RingGeometry(2.8, 3.35, 36),
+      new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.36, side: THREE.DoubleSide }),
     );
     midLine.rotation.x = -Math.PI / 2;
     midLine.position.y = 0.025;
     this.scene.add(midLine);
 
-    this.allyCastleGroup.position.set(ALLY_CASTLE_X - 2.3, 0, 0);
-    this.enemyCastleGroup.position.set(ENEMY_CASTLE_X + 2.0, 0, 0);
+    this.allyCastleGroup.position.set(ALLY_CASTLE_X - 3.2, 0, 0);
+    this.enemyCastleGroup.position.set(ENEMY_CASTLE_X + 3.0, 0, 0);
     this.scene.add(this.allyCastleGroup, this.enemyCastleGroup);
     this.rebuildProps();
   }
@@ -319,12 +333,12 @@ export class BattleScene {
     this.enemyCastleGroup.clear();
     const allyFort = this.registry.instantiate('fortress_ally', '#3b82f6', this.quality !== 'low');
     allyFort.root.rotation.y = Math.PI / 2;
-    allyFort.root.scale.setScalar(0.95);
+    allyFort.root.scale.setScalar(1.35);
     this.allyCastleGroup.add(allyFort.root);
 
     const enemyFort = this.registry.instantiate('fortress_enemy', '#dc2626', this.quality !== 'low');
     enemyFort.root.rotation.y = -Math.PI / 2;
-    enemyFort.root.scale.setScalar(1.08);
+    enemyFort.root.scale.setScalar(1.52);
     this.enemyCastleGroup.add(enemyFort.root);
 
     // Distant scenic silhouettes kept strictly off the battle road and out of foreground camera sightlines
@@ -333,11 +347,12 @@ export class BattleScene {
     const props = new THREE.Group();
     props.name = 'scenic_props';
 
-    // Distant low-poly cool-blue mountain ridge silhouette keeping twilight sky open
+    // Wide distant cool-blue mountain ridge silhouette framing the epic twilight horizon
     const peakMat = new THREE.MeshStandardMaterial({ color: '#364156', roughness: 0.96, metalness: 0.04 });
     const peakDefs: [number, number, number, number][] = [
-      [-58, -70, 18, 12], [-34, -74, 16, 14], [-12, -72, 19, 11],
-      [14, -76, 20, 15], [38, -72, 17, 13], [62, -68, 18, 11],
+      [-92, -98, 26, 18], [-64, -104, 24, 21], [-36, -100, 27, 17],
+      [-10, -108, 28, 22], [18, -102, 25, 19], [46, -106, 26, 21],
+      [72, -100, 24, 18], [92, -96, 22, 16],
     ];
     for (const [px, pz, rad, h] of peakDefs) {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), peakMat);
@@ -347,19 +362,20 @@ export class BattleScene {
     }
 
     const mtnCoords = [
-      [-48, -48, 1.35], [-18, -54, 1.5], [16, -52, 1.4], [48, -48, 1.3],
+      [-76, -64, 1.7], [-38, -70, 1.85], [0, -72, 1.75], [38, -68, 1.8], [76, -62, 1.65],
     ];
     for (const [x, z, s] of mtnCoords) {
       const m = this.registry.instantiate('mountain', '#475569', false);
       m.root.position.set(x, -0.5, z);
-      m.root.scale.set(s * 2.6, s * 0.34, s * 1.5);
+      m.root.scale.set(s * 2.8, s * 0.36, s * 1.6);
       props.add(m.root);
     }
 
-    // Pine treeline cleanly behind the northern road curb
+    // Wide pine treeline cleanly behind the northern road curb
     const pineCoords = [
-      [-28, -11.5, 1.05], [-19, -12.5, 1.15], [-9, -12.0, 1.0], [2, -13.0, 1.15], [13, -12.0, 1.0], [24, -11.5, 1.05],
-      [-31, -9.0, 0.85], [31, -9.2, 0.85],
+      [-44, -14.2, 1.15], [-36, -16.5, 1.25], [-28, -14.8, 1.1], [-20, -17.2, 1.2],
+      [-12, -15.0, 1.05], [-3, -18.0, 1.25], [6, -15.4, 1.15], [14, -17.6, 1.1],
+      [22, -14.8, 1.2], [30, -16.8, 1.1], [38, -15.2, 1.2], [44, -14.0, 1.05],
     ];
     for (const [x, z, s] of pineCoords) {
       const p = this.registry.instantiate('pine_group', '#166534', false);
@@ -368,15 +384,15 @@ export class BattleScene {
       props.add(p.root);
     }
 
-    // Subtle decorative pebbles strictly outside road curbs (|z| >= 7.6)
+    // Subtle decorative pebbles strictly outside road curbs (|z| >= 9.6)
     const rockCoords = [
-      [-22, -7.8], [-11, -7.6], [4, -7.9], [16, -7.7], [26, -7.8],
-      [-24, 7.9], [24, 8.0],
+      [-36, -10.2], [-22, -9.8], [-8, -10.4], [8, -10.0], [22, -9.9], [36, -10.3],
+      [-34, 10.2], [-14, 10.4], [14, 10.2], [34, 10.0],
     ];
     for (const [x, z] of rockCoords) {
       const r = this.registry.instantiate('rock_group', '#64748b', false);
       r.root.position.set(x, 0, z);
-      r.root.scale.setScalar(1.0);
+      r.root.scale.setScalar(1.1);
       props.add(r.root);
     }
 
@@ -434,7 +450,7 @@ export class BattleScene {
         const pts = Array.from(this.activePointers.values());
         const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         if (this.lastPinchDist > 0) {
-          this.userZoom = Math.max(0.68, Math.min(1.55, this.userZoom * (this.lastPinchDist / Math.max(10, d))));
+          this.userZoom = Math.max(0.45, Math.min(1.65, this.userZoom * (this.lastPinchDist / Math.max(10, d))));
         }
         this.lastPinchDist = d;
         this.pointerMoved = true;
@@ -445,7 +461,7 @@ export class BattleScene {
         const dx = e.clientX - this.pointerDownX;
         if (Math.abs(dx) > 6) this.pointerMoved = true;
         this.pointerDownX = e.clientX;
-        this.manualPanX = Math.max(-24, Math.min(24, this.manualPanX - dx * 0.065));
+        this.manualPanX = Math.max(-34, Math.min(34, this.manualPanX - dx * 0.085));
       }
     });
 
@@ -470,7 +486,7 @@ export class BattleScene {
     dom.addEventListener('pointercancel', onUp);
     dom.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.userZoom = Math.max(0.68, Math.min(1.55, this.userZoom + Math.sign(e.deltaY) * 0.08));
+      this.userZoom = Math.max(0.45, Math.min(1.65, this.userZoom + Math.sign(e.deltaY) * 0.08));
     }, { passive: false });
   }
 
@@ -492,7 +508,8 @@ export class BattleScene {
     const h = Math.max(1, this.container.clientHeight);
     this.lastWidth = w;
     this.lastHeight = h;
-    const targetFov = w < 680 ? 44 : 40;
+    const isPortrait = w < h;
+    const targetFov = isPortrait ? 48 : 42;
     if (this.camera.fov !== targetFov) {
       this.camera.fov = targetFov;
     }
@@ -566,49 +583,71 @@ export class BattleScene {
     if (this.castleSmokeTimer >= 0.32) {
       this.castleSmokeTimer = 0;
       if (allyRatio < 0.55) {
-        this.vfx.spawnSmoke(ALLY_CASTLE_X - 2.3, 3.8, 0, Math.random() < 0.4);
+        this.vfx.spawnSmoke(ALLY_CASTLE_X - 3.2, 4.8, 0, Math.random() < 0.4);
       }
       if (enemyRatio < 0.55) {
-        this.vfx.spawnSmoke(ENEMY_CASTLE_X + 2.0, 4.2, 0, Math.random() < 0.45);
+        this.vfx.spawnSmoke(ENEMY_CASTLE_X + 3.0, 5.2, 0, Math.random() < 0.45);
       }
     }
 
-    // Camera framing adapting cleanly to portrait mobile vs landscape desktop
-    const isNarrow = this.container.clientWidth < 680;
-    const targetFov = isNarrow ? 44 : 40;
+    // Aspect-adaptive grand-battlefield camera framing
+    const aspect = Math.max(0.72, this.container.clientWidth / Math.max(1, this.container.clientHeight));
+    const isPortrait = aspect < 1.0;
+    const targetFov = isPortrait ? 48 : 42;
     if (this.camera.fov !== targetFov) {
       this.camera.fov = targetFov;
       this.camera.updateProjectionMatrix();
     }
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(targetFov * 0.5));
 
     let targetX = 0;
     if (this.cameraMode === 'follow') {
       const alive = engine.units.filter((u) => !u.dead);
       if (alive.length > 0) {
-        const allyMax = alive.filter((u) => u.team === 'ally').reduce((m, u) => Math.max(m, u.x), ALLY_CASTLE_X + 4);
-        const enemyMin = alive.filter((u) => u.team === 'enemy').reduce((m, u) => Math.min(m, u.x), ENEMY_CASTLE_X - 4);
-        targetX = Math.max(-18, Math.min(18, (allyMax + enemyMin) * 0.5));
+        const allyMax = alive.filter((u) => u.team === 'ally').reduce((m, u) => Math.max(m, u.x), ALLY_CASTLE_X + 6);
+        const enemyMin = alive.filter((u) => u.team === 'enemy').reduce((m, u) => Math.min(m, u.x), ENEMY_CASTLE_X - 6);
+        targetX = Math.max(-26, Math.min(26, (allyMax + enemyMin) * 0.5));
       }
+      targetX = Math.max(-30, Math.min(30, targetX + this.manualPanX));
     } else if (this.cameraMode === 'hero') {
       const best = engine.units
         .filter((u) => u.team === 'ally' && !u.dead)
         .sort((a, b) => Number(b.isMythic) - Number(a.isMythic) || b.maxHp - a.maxHp)[0];
       targetX = best ? best.x : 0;
+      targetX = Math.max(-32, Math.min(32, targetX + this.manualPanX));
+    } else {
+      targetX = Math.max(-30, Math.min(30, this.manualPanX));
     }
-    targetX = Math.max(-22, Math.min(22, targetX + this.manualPanX));
     this.currentFocusX += (targetX - this.currentFocusX) * Math.min(1, dt * 4.2);
 
-    const baseDist = this.cameraMode === 'overview'
-      ? (isNarrow ? 42 : 30)
-      : this.cameraMode === 'hero'
-        ? (isNarrow ? 13.5 : 12.0)
-        : (isNarrow ? 21.5 : 18.5);
+    let slant: number;
+    let baseHeight: number;
+    let baseDist: number;
+    let lookY: number;
+    let lookZ: number;
+    if (this.cameraMode === 'overview') {
+      const desiredSpan = isPortrait ? 78 : 94;
+      slant = Math.max(40, Math.min(78, desiredSpan / (2 * tanHalf * aspect)));
+      baseHeight = slant * 0.4;
+      baseDist = slant * 0.91;
+      lookY = 0.6;
+      lookZ = isPortrait ? 0.2 : 1.5;
+    } else if (this.cameraMode === 'follow') {
+      const desiredSpan = isPortrait ? 46 : 54;
+      slant = Math.max(26, Math.min(48, desiredSpan / (2 * tanHalf * aspect)));
+      baseHeight = slant * 0.39;
+      baseDist = slant * 0.92;
+      lookY = 1.0;
+      lookZ = isPortrait ? 0.0 : 0.9;
+    } else {
+      const desiredSpan = isPortrait ? 22 : 26;
+      slant = Math.max(15, Math.min(26, desiredSpan / (2 * tanHalf * aspect)));
+      baseHeight = slant * 0.34;
+      baseDist = slant * 0.94;
+      lookY = 1.4;
+      lookZ = 0.2;
+    }
     const dist = baseDist * this.userZoom;
-    const baseHeight = this.cameraMode === 'overview'
-      ? (isNarrow ? 19.5 : 15.0)
-      : this.cameraMode === 'hero'
-        ? (isNarrow ? 5.2 : 4.8)
-        : (isNarrow ? 10.2 : 8.6);
     const height = baseHeight * this.userZoom;
 
     const shakeX = this.shakeAmp > 0.01 ? (Math.random() - 0.5) * this.shakeAmp * 1.4 : 0;
@@ -616,8 +655,6 @@ export class BattleScene {
     this.shakeAmp *= Math.max(0, 1 - dt * 5.2);
 
     this.camera.position.set(this.currentFocusX + shakeX, height + shakeY, dist);
-    const lookY = this.cameraMode === 'overview' ? 0.6 : this.cameraMode === 'hero' ? 1.6 : 1.25;
-    const lookZ = this.cameraMode === 'overview' ? -0.4 : this.cameraMode === 'hero' ? 0 : -0.35;
     this.camera.lookAt(this.currentFocusX, lookY, lookZ);
 
     // Sync unit visuals

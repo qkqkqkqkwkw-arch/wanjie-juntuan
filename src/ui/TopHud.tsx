@@ -15,6 +15,7 @@ interface TopHudProps {
   onCycleCamera: () => void;
   onCycleQuality: () => void;
   onToggleMute: () => void;
+  onFullscreenLandscape: () => void;
   onPauseMenu: () => void;
 }
 
@@ -32,13 +33,14 @@ export const TopHud: React.FC<TopHudProps> = ({
   onCycleCamera,
   onCycleQuality,
   onToggleMute,
+  onFullscreenLandscape,
   onPauseMenu,
 }) => {
   const allyPct = Math.round((snap.allyCastleHp / Math.max(1, snap.allyCastleMaxHp)) * 100);
   const enemyPct = Math.round((snap.enemyCastleHp / Math.max(1, snap.enemyCastleMaxHp)) * 100);
   const mins = Math.floor(snap.timeSec / 60);
   const secs = Math.floor(snap.timeSec % 60).toString().padStart(2, '0');
-  const camLabel = cameraMode === 'follow' ? '跟随' : cameraMode === 'overview' ? '全局' : '特写';
+  const camLabel = cameraMode === 'overview' ? '大战场' : cameraMode === 'follow' ? '前线' : '近景';
   const qLabel = quality === 'low' ? '流畅' : quality === 'medium' ? '均衡' : '极致';
 
   return (
@@ -114,6 +116,7 @@ export const TopHud: React.FC<TopHudProps> = ({
           <button className="hud-chip" onClick={onCycleCamera}>{camLabel}</button>
           <button className="hud-chip" onClick={onCycleQuality}>{qLabel}</button>
           <button className="hud-chip" onClick={onToggleMute}>{muted ? '🔇' : '🔊'}</button>
+          <button className="hud-chip" onClick={onFullscreenLandscape} title="横屏全屏">⛶ 全屏</button>
           <button className="hud-chip" onClick={onPauseMenu}>返回</button>
         </div>
       </div>

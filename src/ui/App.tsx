@@ -19,6 +19,28 @@ import { EraChoiceModal } from './EraChoiceModal';
 const IS_QA_SHOWCASE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa_showcase') === '1';
 const IS_QA_PAUSE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa_pause') === '1';
 
+function tryLockLandscapeFullscreen(): void {
+  try {
+    const el = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    const req = el.requestFullscreen?.() ?? el.webkitRequestFullscreen?.();
+    if (req && typeof (req as Promise<void>).then === 'function') {
+      (req as Promise<void>)
+        .then(() => {
+          const ori = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+          ori?.lock?.('landscape')?.catch?.(() => {});
+        })
+        .catch(() => {});
+    } else {
+      const ori = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+      ori?.lock?.('landscape')?.catch?.(() => {});
+    }
+  } catch {
+    // Ignore on unsupported browsers
+  }
+}
+
 function setupQaShowcase(engine: BattleEngine): void {
   engine.era = 5;
   engine.gold = 9999;
@@ -30,21 +52,24 @@ function setupQaShowcase(engine: BattleEngine): void {
   engine.drainEvents();
 
   const allyLineup: Array<[string, number, number]> = [
-    ['iron_infantry', -1.8, -1.8],
-    ['paladin', -2.0, 1.8],
-    ['royal_cavalry', -5.4, -2.5],
-    ['wolf_rider', -5.4, 0.4],
-    ['demon_bull', -5.2, 3.1],
-    ['armored_triceratops', -8.8, -0.6],
-    ['holy_dragon', -5.6, -3.2],
-    ['calamity_dragon', -9.8, 2.0],
+    ['iron_infantry', -5.5, -2.6],
+    ['iron_infantry', -5.5, 2.2],
+    ['paladin', -9.0, 0.2],
+    ['longbow_ranger', -21.0, -3.6],
+    ['royal_cavalry', -13.5, -3.8],
+    ['wolf_rider', -13.5, 3.6],
+    ['demon_bull', -11.5, 1.4],
+    ['armored_triceratops', -18.5, 1.8],
+    ['holy_dragon', -12.0, -4.6],
+    ['calamity_dragon', -23.5, 0.8],
   ];
   const enemyLineup: Array<[string, number, number]> = [
-    ['skeleton_guard', 1.8, -1.6],
-    ['abyss_spider', 2.4, 2.1],
-    ['hell_knight', 5.6, 2.4],
-    ['ancient_behemoth', 9.2, -0.6],
-    ['abyss_dragon', 7.2, 2.8],
+    ['skeleton_guard', 5.5, -2.2],
+    ['skeleton_archer', 20.5, -3.4],
+    ['abyss_spider', 8.5, 3.2],
+    ['hell_knight', 14.0, 2.2],
+    ['ancient_behemoth', 21.0, 0.8],
+    ['abyss_dragon', 15.5, -4.4],
   ];
   for (const [id, x, z] of allyLineup) {
     engine.spawnUnitById(id, 'ally', x, z);
@@ -66,7 +91,10 @@ export const App: React.FC = () => {
 
   const [snap, setSnap] = useState<BattleSnapshot | null>(null);
   const [floaters, setFloaters] = useState<FloatingTextScreen[]>([]);
-  const [cameraMode, setCameraMode] = useState<CameraMode>('follow');
+  const [cameraMode, setCameraMode] = useState<CameraMode>('overview');
+  const [isPortrait, setIsPortrait] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerHeight > window.innerWidth : false,
+  );
   const [inspectId, setInspectId] = useState<string | null>(null);
   const [manualPaused, setManualPaused] = useState(() => IS_QA_PAUSE);
   const [confirmExit, setConfirmExit] = useState(false);
@@ -81,6 +109,18 @@ export const App: React.FC = () => {
   const manualPausedRef = useRef(IS_QA_PAUSE);
   const confirmExitRef = useRef(false);
   const inspectIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const syncOrientation = () => {
+      setIsPortrait(window.innerHeight > window.innerWidth);
+    };
+    window.addEventListener('resize', syncOrientation);
+    window.addEventListener('orientationchange', syncOrientation);
+    return () => {
+      window.removeEventListener('resize', syncOrientation);
+      window.removeEventListener('orientationchange', syncOrientation);
+    };
+  }, []);
 
   useEffect(() => {
     manualPausedRef.current = manualPaused;
@@ -288,6 +328,9 @@ export const App: React.FC = () => {
         }}
         onStart={() => {
           audioRef.current?.unlock();
+          if (typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 900)) {
+            tryLockLandscapeFullscreen();
+          }
           setInspectId(null);
           setManualPaused(false);
           setConfirmExit(false);
@@ -327,12 +370,15 @@ export const App: React.FC = () => {
             }
           }}
           onCycleCamera={() => {
-            const next: CameraMode = cameraMode === 'follow' ? 'overview' : cameraMode === 'overview' ? 'hero' : 'follow';
+            const next: CameraMode = cameraMode === 'overview' ? 'follow' : cameraMode === 'follow' ? 'hero' : 'overview';
             setCameraMode(next);
             sceneRef.current?.setCameraMode(next);
           }}
           onCycleQuality={() => handleSetQuality(save.quality === 'low' ? 'medium' : save.quality === 'medium' ? 'high' : 'low')}
           onToggleMute={handleToggleMute}
+          onFullscreenLandscape={() => {
+            tryLockLandscapeFullscreen();
+          }}
           onPauseMenu={() => {
             if (snap.status === 'playing') {
               setConfirmExit(true);
@@ -352,6 +398,10 @@ export const App: React.FC = () => {
             snap={snap}
             floaters={floaters}
             showResetPan={showResetPan}
+            isPortrait={isPortrait}
+            onRequestLandscape={() => {
+              tryLockLandscapeFullscreen();
+            }}
             onResetPan={() => {
               sceneRef.current?.resetPan();
               setShowResetPan(false);

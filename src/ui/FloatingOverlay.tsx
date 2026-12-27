@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BattleSnapshot } from '../core/types';
 import { FloatingTextScreen } from '../render/BattleScene';
 
@@ -6,6 +6,8 @@ interface FloatingOverlayProps {
   snap: BattleSnapshot;
   floaters: FloatingTextScreen[];
   showResetPan: boolean;
+  isPortrait?: boolean;
+  onRequestLandscape?: () => void;
   onResetPan: () => void;
   onMeteor: () => void;
   onRally: () => void;
@@ -19,6 +21,8 @@ export const FloatingOverlay: React.FC<FloatingOverlayProps> = ({
   snap,
   floaters,
   showResetPan,
+  isPortrait,
+  onRequestLandscape,
   onResetPan,
   onMeteor,
   onRally,
@@ -27,6 +31,7 @@ export const FloatingOverlay: React.FC<FloatingOverlayProps> = ({
   onRestart,
   onExit,
 }) => {
+  const [hideOrientTip, setHideOrientTip] = useState(false);
   const meteorReady = snap.commanderCooldown <= 0;
   const rallyReady = snap.rallyCooldown <= 0;
   const hasNextStage = snap.status === 'victory' && !snap.isEndless && snap.stageId < 5 && Boolean(onNextStage);
@@ -37,20 +42,19 @@ export const FloatingOverlay: React.FC<FloatingOverlayProps> = ({
         {snap.stageName} · {snap.waveLabel}
       </div>
 
+      {isPortrait && !hideOrientTip && snap.status === 'playing' && (
+        <div className="orient-tip">
+          <button className="orient-tip-main" onClick={() => onRequestLandscape?.()}>
+            📱 横屏或点此全屏享大战场
+          </button>
+          <button className="orient-tip-close" onClick={() => setHideOrientTip(true)} aria-label="关闭提示">
+            ×
+          </button>
+        </div>
+      )}
+
       {showResetPan && (
-        <button
-          className="btn-ghost"
-          onClick={onResetPan}
-          style={{
-            position: 'absolute',
-            left: 10,
-            bottom: 12,
-            zIndex: 16,
-            borderColor: '#f59e0b',
-            color: '#fde68a',
-            background: 'rgba(15, 23, 42, 0.92)',
-          }}
-        >
+        <button className="btn-ghost reset-pan-btn" onClick={onResetPan}>
           ⌖ 回前线
         </button>
       )}
