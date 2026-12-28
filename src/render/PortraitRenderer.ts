@@ -50,9 +50,11 @@ export function renderUnitPortraits(
     const hemi = new THREE.HemisphereLight('#e2e8f0', '#1e293b', 0.72);
     const key = new THREE.DirectionalLight('#fff5e6', 1.9);
     key.position.set(3.2, 4.4, 4.5);
-    const rim = new THREE.DirectionalLight('#38bdf8', 0.95);
+    const rim = new THREE.DirectionalLight('#cbd5e1', 1.15);
     rim.position.set(-3.4, 2.5, -2.5);
-    scene.add(hemi, key, rim);
+    const fill = new THREE.DirectionalLight('#94a3b8', 0.65);
+    fill.position.set(0, -2.0, 3.8);
+    scene.add(hemi, key, rim, fill);
 
     const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 40);
     const box = new THREE.Box3();

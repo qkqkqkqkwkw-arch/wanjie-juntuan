@@ -94,13 +94,15 @@ function setupQaShowcase(engine: BattleEngine): void {
     ['abyss_dragon', 12.8, -2.0],
   ];
 
+  let seq = 1;
   for (const [id, x, z] of allyRegiments) {
     const spawned = engine.spawnRegiment(id, 'ally', x, z, false);
     for (const u of spawned) {
       if (u.role === 'cavalry') u.isCharging = true;
       if (Math.abs(u.x) < 8.5) {
         u.animState = 'attack';
-        u.attackSeq = 1;
+        u.attackSeq = seq++;
+        u.comboIndex = (seq % 3) as 0 | 1 | 2;
       }
     }
   }
@@ -110,7 +112,8 @@ function setupQaShowcase(engine: BattleEngine): void {
       if (u.role === 'cavalry') u.isCharging = true;
       if (Math.abs(u.x) < 8.5) {
         u.animState = 'attack';
-        u.attackSeq = 1;
+        u.attackSeq = seq++;
+        u.comboIndex = (seq % 3) as 0 | 1 | 2;
       }
     }
   }

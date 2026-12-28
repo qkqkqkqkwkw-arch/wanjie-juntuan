@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { UnitInstance } from '../core/types';
 import { InstantiatedModel, ModelRegistry } from './ModelRegistry';
 
-const SHARED_RING_GEO = new THREE.RingGeometry(0.46, 0.62, 24);
+const SHARED_RING_GEO = new THREE.PlaneGeometry(1.52, 1.52);
 SHARED_RING_GEO.rotateX(-Math.PI / 2);
 
 const SHARED_AURA_GEO = new THREE.RingGeometry(0.75, 0.88, 28);
@@ -13,7 +13,7 @@ const SHARED_HP_FG_GEO = new THREE.PlaneGeometry(1.08, 0.09);
 const SHARED_HP_BG_MAT = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.78, depthTest: false });
 const SHARED_SHIELD_GEO = new THREE.TorusGeometry(0.72, 0.045, 8, 28);
 SHARED_SHIELD_GEO.rotateX(Math.PI / 2);
-const SHARED_SHADOW_GEO = new THREE.CircleGeometry(0.62, 16);
+const SHARED_SHADOW_GEO = new THREE.PlaneGeometry(1.48, 1.48);
 SHARED_SHADOW_GEO.rotateX(-Math.PI / 2);
 
 let cachedShadowMat: THREE.MeshBasicMaterial | null = null;
@@ -25,7 +25,7 @@ function getContactShadowMat(): THREE.MeshBasicMaterial {
   const ctx = c.getContext('2d')!;
   const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
   grad.addColorStop(0, 'rgba(6, 10, 18, 0.56)');
-  grad.addColorStop(0.55, 'rgba(6, 10, 18, 0.24)');
+  grad.addColorStop(0.55, 'rgba(6, 10, 18, 0.22)');
   grad.addColorStop(1, 'rgba(6, 10, 18, 0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 64, 64);
@@ -37,6 +37,35 @@ function getContactShadowMat(): THREE.MeshBasicMaterial {
   });
   return cachedShadowMat;
 }
+
+let cachedSoftRingTex: THREE.CanvasTexture | null = null;
+function getSoftRingTex(): THREE.CanvasTexture {
+  if (cachedSoftRingTex) return cachedSoftRingTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createRadialGradient(64, 64, 24, 64, 64, 60);
+  grad.addColorStop(0, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.56, 'rgba(255,255,255,0.28)');
+  grad.addColorStop(0.76, 'rgba(255,255,255,0.82)');
+  grad.addColorStop(0.88, 'rgba(255,255,255,0.22)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  cachedSoftRingTex = new THREE.CanvasTexture(c);
+  return cachedSoftRingTex;
+}
+
+function shortestAngleDiff(from: number, to: number): number {
+  let d = (to - from) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+const LUNGE_DUR = 0.34;
+const RECOIL_DUR = 0.22;
 
 export class UnitVisual {
   public uid: number;
@@ -57,18 +86,30 @@ export class UnitVisual {
   private hpBarGroup: THREE.Group;
   private eliteHalo: THREE.Mesh | null = null;
   private teamRing: THREE.Mesh;
+  private teamRingMat: THREE.MeshBasicMaterial;
+  private isMajorUnit: boolean;
   private lastWasReady: boolean;
   private lungeTimer = 0;
   private recoilTimer = 0;
   private lastHitFlash = 0;
+  private smoothYaw: number;
+  private prevX: number;
+  private prevZ: number;
+  private lastChargeFlag = false;
 
   constructor(unit: UnitInstance, registry: ModelRegistry, castShadow: boolean) {
     this.uid = unit.uid;
     this.modelId = unit.modelId;
     this.accentColor = unit.accentColor;
+    this.isMajorUnit = unit.isBoss || unit.isMythic;
+    this.smoothYaw = unit.facing >= 0 ? Math.PI / 2 : -Math.PI / 2;
+    this.prevX = unit.x;
+    this.prevZ = unit.z;
+
     this.root = new THREE.Group();
     this.modelWrap = new THREE.Group();
     this.modelWrap.rotation.order = 'YXZ';
+    this.modelWrap.rotation.y = this.smoothYaw;
     this.root.add(this.modelWrap);
 
     this.lastWasReady = registry.isReady(unit.modelId);
@@ -76,49 +117,50 @@ export class UnitVisual {
     this.modelWrap.add(this.model.root);
     this.captureEmissives();
 
-    // Soft radial contact shadow anchors units visually on all quality tiers (including low/no-shadowMap)
+    // Soft Gaussian contact shadow anchors units visually on all quality tiers
     this.contactShadow = new THREE.Mesh(SHARED_SHADOW_GEO, getContactShadowMat());
     this.contactShadow.position.y = 0.025;
     const isAir = unit.y > 0.2;
-    this.contactShadow.scale.setScalar(Math.max(0.85, unit.scale * (isAir ? 1.15 : 0.98)));
+    this.contactShadow.scale.setScalar(Math.max(0.88, unit.scale * (isAir ? 1.15 : 1.02)));
     this.root.add(this.contactShadow);
 
-    // Crisp rotating energy halo ring around torso whenever unit has an active shield (never blocks model silhouette!)
+    // Crisp rotating energy halo ring around torso whenever unit has an active shield
     const shieldMat = new THREE.MeshBasicMaterial({
       color: unit.team === 'ally' ? 0x38bdf8 : 0xfb923c,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.68,
       depthWrite: false,
     });
     this.shieldBubble = new THREE.Mesh(SHARED_SHIELD_GEO, shieldMat);
     this.shieldBubble.visible = false;
     this.root.add(this.shieldBubble);
 
-    // Faction ground ring (clear blue ally vs crimson enemy readability on mobile)
+    // Soft diffused radial faction glow (subtle in Epic mode so units blend organically into highland earth)
     const ringColor = unit.team === 'ally' ? (unit.isMythic ? 0xfbbf24 : 0x38bdf8) : (unit.isBoss ? 0xff4500 : 0xef4444);
-    const ringMat = new THREE.MeshBasicMaterial({
+    this.teamRingMat = new THREE.MeshBasicMaterial({
+      map: getSoftRingTex(),
       color: ringColor,
       transparent: true,
-      opacity: unit.isBoss || unit.isMythic ? 0.85 : 0.56,
+      opacity: this.isMajorUnit ? 0.56 : 0.34,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    this.teamRing = new THREE.Mesh(SHARED_RING_GEO, ringMat);
-    this.teamRing.position.y = 0.04;
-    this.teamRing.scale.setScalar(Math.max(0.85, unit.scale * 0.84));
+    this.teamRing = new THREE.Mesh(SHARED_RING_GEO, this.teamRingMat);
+    this.teamRing.position.y = 0.036;
+    this.teamRing.scale.setScalar(Math.max(0.85, unit.scale * 0.92));
     this.root.add(this.teamRing);
 
     if (unit.isElite || unit.isMythic || unit.isBoss) {
       const auraMat = new THREE.MeshBasicMaterial({
         color: unit.isMythic ? 0xfde047 : unit.isBoss ? 0xf97316 : 0xfbbf24,
         transparent: true,
-        opacity: 0.6,
+        opacity: 0.42,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       this.eliteHalo = new THREE.Mesh(SHARED_AURA_GEO, auraMat);
-      this.eliteHalo.position.y = 0.06;
+      this.eliteHalo.position.y = 0.055;
       this.eliteHalo.scale.setScalar(unit.scale * 0.94);
       this.root.add(this.eliteHalo);
     }
@@ -154,39 +196,83 @@ export class UnitVisual {
     this.captureEmissives();
   }
 
-  public update(unit: UnitInstance, registry: ModelRegistry, castShadow: boolean, cameraQuat: THREE.Quaternion, dt: number, elapsed: number): void {
+  public update(
+    unit: UnitInstance,
+    registry: ModelRegistry,
+    castShadow: boolean,
+    cameraQuat: THREE.Quaternion,
+    dt: number,
+    elapsed: number,
+    targetPos?: { x: number; z: number } | null,
+    isEpicTheme = true,
+  ): void {
     this.swapIfReady(registry, castShadow);
 
     this.root.position.set(unit.x, 0, unit.z);
-    // Rotate via Y-axis ONLY (never negative scale which flips normals/skinning!)
-    const targetYaw = unit.facing >= 0 ? Math.PI / 2 : -Math.PI / 2;
-    this.modelWrap.rotation.y = targetYaw;
+
+    // Subtle diffused ground glow in Epic mode; crisper tech ring in Sci-Fi mode
+    const desiredRingOp = this.isMajorUnit
+      ? (isEpicTheme ? 0.52 : 0.78)
+      : (isEpicTheme ? 0.34 : 0.62);
+    if (this.teamRingMat.opacity !== desiredRingOp) {
+      this.teamRingMat.opacity = desiredRingOp;
+    }
+
+    // Smooth 2D yaw turning toward target or actual movement vector (zero instant ±90° snapping!)
+    const dispX = unit.x - this.prevX;
+    const dispZ = unit.z - this.prevZ;
+    this.prevX = unit.x;
+    this.prevZ = unit.z;
+
+    let desiredYaw = unit.facing >= 0 ? Math.PI / 2 : -Math.PI / 2;
+    if (!unit.dead) {
+      if (targetPos && Math.hypot(targetPos.x - unit.x, targetPos.z - unit.z) > 0.25) {
+        desiredYaw = Math.atan2(targetPos.x - unit.x, targetPos.z - unit.z);
+      } else if (Math.hypot(dispX, dispZ) > 0.015) {
+        desiredYaw = Math.atan2(dispX, dispZ);
+      }
+      const alpha = dt > 0 ? Math.min(1, dt * 10) : 1;
+      this.smoothYaw += shortestAngleDiff(this.smoothYaw, desiredYaw) * alpha;
+    }
+    this.modelWrap.rotation.y = this.smoothYaw;
 
     // Trigger clip transitions & re-trigger attack clip on every consecutive attackSeq
     const desired = unit.dead ? 'death' : unit.animState;
     const forceAttackReplay = !unit.dead && unit.attackSeq !== this.lastAttackSeq;
+    const chargeChanged = unit.isCharging !== this.lastChargeFlag;
+    this.lastChargeFlag = unit.isCharging;
+
     if (forceAttackReplay) {
       this.lastAttackSeq = unit.attackSeq;
       this.currentAnim = 'attack';
-      this.lungeTimer = 0.22;
-      this.playAnim('attack', true);
+      this.lungeTimer = LUNGE_DUR;
+      this.playAnim('attack', true, unit.y > 0.2, unit.isCharging);
     } else if (desired !== this.currentAnim) {
       this.currentAnim = desired;
-      this.playAnim(desired, false, unit.y > 0.2 && desired === 'move');
+      this.playAnim(desired, false, unit.y > 0.2 && desired === 'move', unit.isCharging);
+    } else if (chargeChanged && this.currentAnim === 'move') {
+      const moveActions = this.model.clips['move'];
+      if (moveActions) {
+        for (const a of moveActions) {
+          a.timeScale = unit.isCharging ? 1.45 : unit.y > 0.2 ? 1.25 : 1.0;
+        }
+      }
     }
 
     // Trigger recoil hop on fresh hit flash
     if (!unit.dead && unit.hitFlashTimer > this.lastHitFlash + 0.03) {
-      this.recoilTimer = 0.18;
+      this.recoilTimer = RECOIL_DUR;
     }
     this.lastHitFlash = unit.hitFlashTimer;
     if (this.lungeTimer > 0) this.lungeTimer = Math.max(0, this.lungeTimer - dt);
     if (this.recoilTimer > 0) this.recoilTimer = Math.max(0, this.recoilTimer - dt);
 
-    // Gentle hover bob for airborne dragons / wasps / bats
-    const flyBob = unit.y > 0.2 ? Math.sin(elapsed * 3.8 + unit.uid * 1.1) * 0.18 : 0;
+    // Gentle living breathing & hover bob
+    const isAir = unit.y > 0.2;
+    const flyBob = isAir ? Math.sin(elapsed * 3.8 + unit.uid * 1.1) * 0.20 : 0;
+    const breathScale = !unit.dead ? 1 + Math.sin(elapsed * 2.6 + unit.uid * 1.3) * 0.018 : 1;
 
-    // Hero-scale readability matching the closer low-angle camera
+    // Hero-scale readability matching the oblique 42° warfield camera
     const relScale = unit.isElite
       ? 1.52
       : unit.isBoss
@@ -195,16 +281,43 @@ export class UnitVisual {
           ? 1.42
           : Math.max(1.02, Math.min(1.36, unit.scale * 1.12));
 
-    const lungeP = this.lungeTimer > 0 && !unit.dead ? Math.sin((this.lungeTimer / 0.22) * Math.PI) : 0;
-    const recoilP = this.recoilTimer > 0 && !unit.dead ? this.recoilTimer / 0.18 : 0;
+    // Nonlinear 3-phase attack choreography: windup coil (0..0.28) -> explosive lunge (0.28..0.55) -> recovery (0.55..1.0)
+    let lungeFwd = 0;
+    let lungePitch = 0;
+    let lungeStretch = 0;
+    if (this.lungeTimer > 0 && !unit.dead) {
+      const p = 1 - this.lungeTimer / LUNGE_DUR;
+      if (p < 0.28) {
+        const w = Math.sin((p / 0.28) * Math.PI * 0.5);
+        lungeFwd = -0.18 * w;
+        lungePitch = -0.14 * w;
+        lungeStretch = -0.05 * w;
+      } else if (p < 0.55) {
+        const s = (p - 0.28) / 0.27;
+        const whip = 1 - Math.pow(1 - s, 3);
+        lungeFwd = -0.18 + whip * 0.70;
+        lungePitch = -0.14 + whip * 0.42;
+        lungeStretch = -0.05 + whip * 0.13;
+      } else {
+        const r = (p - 0.55) / 0.45;
+        const ease = 1 - Math.pow(r, 2);
+        lungeFwd = 0.52 * ease;
+        lungePitch = 0.28 * ease;
+        lungeStretch = 0.08 * ease;
+      }
+    }
+
+    const recoilP = this.recoilTimer > 0 && !unit.dead ? this.recoilTimer / RECOIL_DUR : 0;
     const recoilArc = Math.sin(recoilP * Math.PI);
 
-    let xOff = unit.facing * lungeP * 0.42 - unit.facing * recoilP * 0.30;
-    let yOff = unit.y + flyBob + recoilArc * 0.22;
-    let pitchX = lungeP * 0.24 - recoilP * 0.22; // local +Z is forward after Y=±PI/2
+    // Move along local +Z heading so lunge always strikes directly toward the turned target
+    let xOff = Math.sin(this.smoothYaw) * (lungeFwd - recoilP * 0.28);
+    let zOff = Math.cos(this.smoothYaw) * (lungeFwd - recoilP * 0.28);
+    let yOff = unit.y + flyBob + recoilArc * 0.18;
+    let pitchX = lungePitch - recoilP * 0.20 + (unit.isCharging && !unit.dead ? 0.11 : 0);
 
-    const sxz = 1 - lungeP * 0.04 + recoilP * 0.16;
-    const sy = 1 + lungeP * 0.06 - recoilP * 0.18;
+    const sxz = (1 - lungeStretch * 0.4 + recoilP * 0.12) * (1 / Math.sqrt(breathScale));
+    const sy = (1 + lungeStretch + -recoilP * 0.14) * breathScale;
     this.modelWrap.scale.set(relScale * sxz, relScale * sy, relScale * sxz);
 
     // Shield energy halo ring around torso
@@ -269,7 +382,8 @@ export class UnitVisual {
       this.contactShadow.visible = false;
       if (this.eliteHalo) this.eliteHalo.visible = false;
       const tumble = Math.min(1, unit.deathTimer / 0.38);
-      xOff = -unit.facing * tumble * 0.48;
+      xOff = -Math.sin(this.smoothYaw) * tumble * 0.48;
+      zOff = -Math.cos(this.smoothYaw) * tumble * 0.48;
       pitchX = -tumble * 1.1;
       if (unit.deathTimer < 0.38) {
         yOff += Math.sin(tumble * Math.PI) * 0.25;
@@ -278,25 +392,26 @@ export class UnitVisual {
       }
     }
 
-    this.modelWrap.position.set(xOff, yOff, 0);
+    this.modelWrap.position.set(xOff, yOff, zOff);
     this.modelWrap.rotation.x = pitchX;
   }
 
-  private playAnim(slot: string, forceReset = false, fastFly = false): void {
+  private playAnim(slot: string, forceReset = false, fastFly = false, isCharging = false): void {
     const actions = this.model.clips[slot] ?? (slot === 'move' ? this.model.clips['idle'] : undefined);
     if (!actions || actions.length === 0) return;
     for (const [k, list] of Object.entries(this.model.clips)) {
       if (k === slot) continue;
       for (const a of list) {
-        if (!actions.includes(a)) a.fadeOut(0.12);
+        if (!actions.includes(a)) a.fadeOut(0.14);
       }
     }
+    const speed = isCharging && slot === 'move' ? 1.45 : fastFly ? 1.25 : 1.0;
     for (const a of actions) {
-      a.timeScale = fastFly ? 1.35 : 1.0;
+      a.timeScale = speed;
       if (forceReset) {
         a.reset().fadeIn(0.08).play();
       } else {
-        a.reset().fadeIn(0.12).play();
+        a.reset().fadeIn(0.14).play();
       }
     }
   }
@@ -308,7 +423,7 @@ export class UnitVisual {
 
   public dispose(): void {
     this.disposeModel();
-    (this.teamRing.material as THREE.Material).dispose();
+    this.teamRingMat.dispose();
     (this.shieldBubble.material as THREE.Material).dispose();
     if (this.eliteHalo) (this.eliteHalo.material as THREE.Material).dispose();
     this.hpFgMat.dispose();

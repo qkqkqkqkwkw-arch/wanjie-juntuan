@@ -47,6 +47,115 @@ interface CachedGltf {
   groundOffsetY: number;
   actualHeight: number;
   yawOffset: number;
+  smoothOrganic: boolean;
+}
+
+const ORGANIC_SMOOTH_IDS = new Set([
+  'war_bull',
+  'demon_bull',
+  'holy_dragon',
+  'abyss_dragon',
+  'calamity_dragon',
+  'behemoth',
+  'spider',
+  'horse_white',
+  'horse_dark',
+  'wolf',
+]);
+
+/**
+ * Computes crease-aware smooth vertex normals across co-located vertices
+ * without touching position, uv, skinIndex, skinWeight, index, or groups.
+ */
+function smoothCreasedNormals(geo: THREE.BufferGeometry, creaseCos = 0.42): void {
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
+  if (!pos || pos.count < 3) return;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const diag = bb ? bb.min.distanceTo(bb.max) : 1;
+  const eps = Math.max(1e-4, diag * 0.0005);
+  const invEps = 1 / eps;
+
+  const count = pos.count;
+  const accum = new Float32Array(count * 3);
+  const idx = geo.index;
+  const triCount = idx ? idx.count / 3 : Math.floor(count / 3);
+
+  const ax = new THREE.Vector3();
+  const bx = new THREE.Vector3();
+  const cx = new THREE.Vector3();
+  const ab = new THREE.Vector3();
+  const ac = new THREE.Vector3();
+  const fn = new THREE.Vector3();
+
+  for (let t = 0; t < triCount; t++) {
+    const i0 = idx ? idx.getX(t * 3) : t * 3;
+    const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+    const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+    ax.fromBufferAttribute(pos, i0);
+    bx.fromBufferAttribute(pos, i1);
+    cx.fromBufferAttribute(pos, i2);
+    ab.subVectors(bx, ax);
+    ac.subVectors(cx, ax);
+    fn.crossVectors(ab, ac); // Area-weighted face normal
+    const fLen = fn.lengthSq();
+    if (fLen < 1e-18) continue;
+    accum[i0 * 3] += fn.x; accum[i0 * 3 + 1] += fn.y; accum[i0 * 3 + 2] += fn.z;
+    accum[i1 * 3] += fn.x; accum[i1 * 3 + 1] += fn.y; accum[i1 * 3 + 2] += fn.z;
+    accum[i2 * 3] += fn.x; accum[i2 * 3 + 1] += fn.y; accum[i2 * 3 + 2] += fn.z;
+  }
+
+  // Unit reference normal per vertex
+  const unit = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const x = accum[i * 3];
+    const y = accum[i * 3 + 1];
+    const z = accum[i * 3 + 2];
+    const len = Math.hypot(x, y, z) || 1;
+    unit[i * 3] = x / len;
+    unit[i * 3 + 1] = y / len;
+    unit[i * 3 + 2] = z / len;
+  }
+
+  // Quantized position hash buckets (keeps sharp horns/armor creases crisp)
+  const buckets = new Map<string, number[]>();
+  for (let i = 0; i < count; i++) {
+    const key = `${Math.round(pos.getX(i) * invEps)},${Math.round(pos.getY(i) * invEps)},${Math.round(pos.getZ(i) * invEps)}`;
+    let list = buckets.get(key);
+    if (!list) {
+      list = [];
+      buckets.set(key, list);
+    }
+    list.push(i);
+  }
+
+  const out = new Float32Array(count * 3);
+  for (const list of buckets.values()) {
+    for (let a = 0; a < list.length; a++) {
+      const ia = list[a];
+      const uax = unit[ia * 3];
+      const uay = unit[ia * 3 + 1];
+      const uaz = unit[ia * 3 + 2];
+      let sx = accum[ia * 3];
+      let sy = accum[ia * 3 + 1];
+      let sz = accum[ia * 3 + 2];
+      for (let b = 0; b < list.length; b++) {
+        if (a === b) continue;
+        const ib = list[b];
+        const dot = uax * unit[ib * 3] + uay * unit[ib * 3 + 1] + uaz * unit[ib * 3 + 2];
+        if (dot >= creaseCos) {
+          sx += accum[ib * 3];
+          sy += accum[ib * 3 + 1];
+          sz += accum[ib * 3 + 2];
+        }
+      }
+      const len = Math.hypot(sx, sy, sz) || 1;
+      out[ia * 3] = sx / len;
+      out[ia * 3 + 1] = sy / len;
+      out[ia * 3 + 2] = sz / len;
+    }
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(out, 3));
 }
 
 function normalizeClipSlot(rawName: string): string | null {
@@ -133,6 +242,9 @@ export class ModelRegistry {
             if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
               hasSkinned = true;
             }
+            if (ORGANIC_SMOOTH_IDS.has(id)) {
+              smoothCreasedNormals(mesh.geometry, 0.42);
+            }
             if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
             const gb = mesh.geometry.boundingBox;
             if (gb && !gb.isEmpty()) {
@@ -157,6 +269,7 @@ export class ModelRegistry {
           groundOffsetY: -minY * normScale,
           actualHeight: entry.targetHeight,
           yawOffset: entry.yawOffset ?? 0,
+          smoothOrganic: ORGANIC_SMOOTH_IDS.has(id),
         };
         this.cache.set(id, cached);
         return cached;
@@ -242,6 +355,10 @@ export class ModelRegistry {
             if (cm.isMeshStandardMaterial) {
               cm.roughness = Math.max(0.24, Math.min(0.82, cm.roughness ?? 0.45));
               cm.envMapIntensity = 0.65;
+              if (cached.smoothOrganic && cm.flatShading) {
+                cm.flatShading = false;
+                cm.needsUpdate = true;
+              }
               if (cm.name.toLowerCase().includes('lavacore')) {
                 cm.color.setHex(0xff4a10);
                 cm.emissive.setHex(0xff2c08);

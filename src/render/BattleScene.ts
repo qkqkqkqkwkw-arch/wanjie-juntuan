@@ -4,6 +4,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { ALLY_CASTLE_X, BattleEngine, ENEMY_CASTLE_X } from '../core/battleEngine';
 import { BattleTheme, CameraMode, DamageNumberMode, QualityTier, StageDefinition, UnitInstance } from '../core/types';
 import { ModelRegistry } from './ModelRegistry';
@@ -62,6 +64,8 @@ export class BattleScene {
   private composer: EffectComposer | null = null;
   private composerTarget: THREE.WebGLRenderTarget | null = null;
   private bloomPass: UnrealBloomPass | null = null;
+  private fxaaPass: ShaderPass | null = null;
+  private isSoftwareGl = false;
   private maxAniso = 1;
 
   private sunLight: THREE.DirectionalLight;
@@ -169,10 +173,18 @@ export class BattleScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.98;
     this.renderer.shadowMap.enabled = this.quality !== 'low';
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy?.() || 1);
+    try {
+      const gl = this.renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const gpuStr = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+      this.isSoftwareGl = /swiftshader|llvmpipe|software|mesa/i.test(gpuStr);
+    } catch {
+      this.isSoftwareGl = false;
+    }
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -198,21 +210,23 @@ export class BattleScene {
       this.resizeObserver.observe(this.container);
     }
 
-    this.hemiLight = new THREE.HemisphereLight('#d6e6ff', '#4a4332', 0.68);
+    this.hemiLight = new THREE.HemisphereLight('#cde0ff', '#3b3c32', 0.62);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight('#fff1d0', 2.0);
-    this.sunLight.position.set(-42, 68, 52);
+    this.sunLight = new THREE.DirectionalLight('#ffebd2', 2.15);
+    this.sunLight.position.set(-38, 62, 48);
     this.sunLight.castShadow = this.quality !== 'low';
     this.sunLight.shadow.mapSize.set(2048, 2048);
-    this.sunLight.shadow.camera.left = -74;
-    this.sunLight.shadow.camera.right = 74;
-    this.sunLight.shadow.camera.top = 34;
-    this.sunLight.shadow.camera.bottom = -34;
+    this.sunLight.shadow.camera.left = -46;
+    this.sunLight.shadow.camera.right = 46;
+    this.sunLight.shadow.camera.top = 24;
+    this.sunLight.shadow.camera.bottom = -24;
     this.sunLight.shadow.camera.near = 6;
-    this.sunLight.shadow.camera.far = 210;
-    this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.camera.far = 185;
+    this.sunLight.shadow.bias = -0.0004;
+    this.sunLight.shadow.normalBias = 0.03;
+    this.sunLight.target.position.set(0, 0, 0);
+    this.scene.add(this.sunLight.target);
     this.scene.add(this.sunLight);
 
     this.rimCyan = new THREE.DirectionalLight('#93c5fd', 0.68);
@@ -244,28 +258,37 @@ export class BattleScene {
 
   private initComposer(w: number, h: number): void {
     try {
+      const useMsaa = !this.isSoftwareGl && this.quality !== 'low';
       const target = new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), {
         type: THREE.HalfFloatType,
-        samples: 0,
+        samples: useMsaa ? 4 : 0,
       });
       const composer = new EffectComposer(this.renderer, target);
       const renderPass = new RenderPass(this.scene, this.camera);
       const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(Math.max(1, Math.round(w * 0.5)), Math.max(1, Math.round(h * 0.5))),
-        0.22,
-        0.28,
-        1.12,
+        0.18,
+        0.26,
+        1.14,
       );
       const outputPass = new OutputPass();
+      const fxaaPass = new ShaderPass(FXAAShader);
+      const dpr = this.computeClampedDpr(this.quality, w, h);
+      fxaaPass.material.uniforms['resolution'].value.set(1 / Math.max(1, w * dpr), 1 / Math.max(1, h * dpr));
+      fxaaPass.enabled = this.quality !== 'low';
+
       composer.addPass(renderPass);
       composer.addPass(bloomPass);
       composer.addPass(outputPass);
+      composer.addPass(fxaaPass);
       this.composerTarget = target;
       this.composer = composer;
       this.bloomPass = bloomPass;
+      this.fxaaPass = fxaaPass;
     } catch {
       this.composer = null;
       this.bloomPass = null;
+      this.fxaaPass = null;
     }
   }
 
@@ -285,20 +308,20 @@ export class BattleScene {
 
     if (isEpic) {
       if (this.scene.fog instanceof THREE.FogExp2) {
-        this.scene.fog.color.set('#d8c8a8');
-        this.scene.fog.density = 0.0020;
+        this.scene.fog.color.set('#c9ba9c');
+        this.scene.fog.density = 0.0030;
       }
-      this.hemiLight.color.set('#d6e6ff');
-      this.hemiLight.groundColor.set('#5a4e36');
-      this.hemiLight.intensity = 0.72;
-      this.sunLight.color.set('#fff1d0');
-      this.sunLight.intensity = 2.05;
+      this.hemiLight.color.set('#cde0ff');
+      this.hemiLight.groundColor.set('#3b3c32');
+      this.hemiLight.intensity = 0.62;
+      this.sunLight.color.set('#ffebd2');
+      this.sunLight.intensity = 2.15;
       this.rimCyan.color.set('#93c5fd');
-      this.rimCyan.intensity = 0.65;
+      this.rimCyan.intensity = 0.62;
       this.rimViolet.color.set('#fed7aa');
-      this.rimViolet.intensity = 0.42;
-      this.scene.environmentIntensity = 0.56;
-      if (this.bloomPass) this.bloomPass.strength = 0.16;
+      this.rimViolet.intensity = 0.44;
+      this.scene.environmentIntensity = 0.54;
+      if (this.bloomPass) this.bloomPass.strength = 0.14;
     } else {
       if (this.scene.fog instanceof THREE.FogExp2) {
         this.scene.fog.color.set('#1e3a6e');
@@ -436,8 +459,69 @@ export class BattleScene {
     ctx.stroke();
     ctx.restore();
 
+    // Feather all 4 outer edges to alpha=0 so battleground dissolves seamlessly into the meadow
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    const vyFade = ctx.createLinearGradient(0, 0, 0, c.height);
+    vyFade.addColorStop(0, 'rgba(0,0,0,0)');
+    vyFade.addColorStop(0.14, 'rgba(0,0,0,1)');
+    vyFade.addColorStop(0.86, 'rgba(0,0,0,1)');
+    vyFade.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = vyFade;
+    ctx.fillRect(0, 0, c.width, c.height);
+    const hxFade = ctx.createLinearGradient(0, 0, c.width, 0);
+    hxFade.addColorStop(0, 'rgba(0,0,0,0)');
+    hxFade.addColorStop(0.05, 'rgba(0,0,0,1)');
+    hxFade.addColorStop(0.95, 'rgba(0,0,0,1)');
+    hxFade.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = hxFade;
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.restore();
+
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = this.maxAniso;
+    return tex;
+  }
+
+  private makeValleyMeadowTexture(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d')!;
+    const rand = seededRand(5151);
+    ctx.fillStyle = '#334c26';
+    ctx.fillRect(0, 0, 512, 512);
+    // Seamless wrap-around organic meadow mottling
+    for (let i = 0; i < 480; i++) {
+      const px = rand() * 512;
+      const py = rand() * 512;
+      const rx = 16 + rand() * 44;
+      const ry = 10 + rand() * 28;
+      const col = rand() > 0.45 ? 'rgba(72, 102, 46, 0.16)' : 'rgba(34, 52, 24, 0.20)';
+      ctx.fillStyle = col;
+      for (const ox of [-512, 0, 512]) {
+        for (const oy of [-512, 0, 512]) {
+          if (px + ox > -rx && px + ox < 512 + rx && py + oy > -ry && py + oy < 512 + ry) {
+            ctx.beginPath();
+            ctx.ellipse(px + ox, py + oy, rx, ry, (rand() - 0.5) * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+    // Fine wild grass blades & moss flecks
+    for (let i = 0; i < 3200; i++) {
+      const px = rand() * 512;
+      const py = rand() * 512;
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(104, 128, 58, 0.20)' : 'rgba(26, 40, 18, 0.20)';
+      ctx.fillRect(px, py, 2 + rand() * 3, 2 + rand() * 4);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 5);
     tex.anisotropy = this.maxAniso;
     return tex;
   }
@@ -656,84 +740,271 @@ export class BattleScene {
     });
     this.epicEnvGroup.add(new THREE.Mesh(new THREE.SphereGeometry(320, 24, 16), this.epicSkyMat));
 
-    // Huge surrounding highland meadow carpet + 142×34.5m organic war-plain with subtle bump grain
-    const valleyMat = new THREE.MeshStandardMaterial({ color: '#314925', roughness: 0.94, metalness: 0.0 });
+    // Seamless textured highland meadow carpet + alpha-feathered 146×40m warfield plain (ZERO hard edge seam!)
+    const bumpTex = this.makeEpicBumpTexture();
+    const valleyMat = new THREE.MeshStandardMaterial({
+      map: this.makeValleyMeadowTexture(),
+      bumpMap: bumpTex,
+      bumpScale: 0.14,
+      roughness: 0.94,
+      metalness: 0.0,
+    });
     const valley = new THREE.Mesh(new THREE.PlaneGeometry(460, 360), valleyMat);
     valley.rotation.x = -Math.PI / 2;
-    valley.position.y = -0.18;
+    valley.position.y = 0.0;
     valley.receiveShadow = true;
     this.epicEnvGroup.add(valley);
 
     const plainMat = new THREE.MeshStandardMaterial({
       map: this.makeEpicPlainTexture(),
-      bumpMap: this.makeEpicBumpTexture(),
-      bumpScale: 0.16,
+      bumpMap: bumpTex,
+      bumpScale: 0.18,
+      transparent: true,
+      depthWrite: false,
       roughness: 0.90,
-      metalness: 0.03,
+      metalness: 0.02,
     });
-    const plain = new THREE.Mesh(new THREE.PlaneGeometry(142, 34.5), plainMat);
+    const plain = new THREE.Mesh(new THREE.PlaneGeometry(148, 40), plainMat);
     plain.rotation.x = -Math.PI / 2;
-    plain.position.y = 0.0;
+    plain.position.y = 0.015;
     plain.receiveShadow = true;
     this.epicEnvGroup.add(plain);
 
-    // Authentic weathered stone parapet pillars + iron bowl braziers + heraldic banners + low stone curbs
-    const stonePillarMat = new THREE.MeshStandardMaterial({ color: '#78716c', roughness: 0.86, metalness: 0.08 });
+    // Soft radial contact shadow decal helper for grounded props
+    const propShadowCanvas = document.createElement('canvas');
+    propShadowCanvas.width = 64;
+    propShadowCanvas.height = 64;
+    const psCtx = propShadowCanvas.getContext('2d')!;
+    const psGrad = psCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    psGrad.addColorStop(0, 'rgba(10,14,10,0.46)');
+    psGrad.addColorStop(0.55, 'rgba(10,14,10,0.20)');
+    psGrad.addColorStop(1, 'rgba(10,14,10,0)');
+    psCtx.fillStyle = psGrad;
+    psCtx.fillRect(0, 0, 64, 64);
+    const propShadowTex = new THREE.CanvasTexture(propShadowCanvas);
+    const propShadowMat = new THREE.MeshBasicMaterial({ map: propShadowTex, transparent: true, depthWrite: false });
+    const propShadowGeo = new THREE.PlaneGeometry(2.6, 2.6);
+    propShadowGeo.rotateX(-Math.PI / 2);
+
+    // Quantized-position smooth normal helper so non-indexed IcosahedronGeometry renders organically
+    const smoothNonIndexedNormals = (geo: THREE.BufferGeometry) => {
+      const pos = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
+      if (!pos || pos.count < 3) return;
+      const accum = new Float32Array(pos.count * 3);
+      const ax = new THREE.Vector3();
+      const bx = new THREE.Vector3();
+      const cx = new THREE.Vector3();
+      const ab = new THREE.Vector3();
+      const ac = new THREE.Vector3();
+      const fn = new THREE.Vector3();
+      const invEps = 500; // eps = 0.002
+      const buckets = new Map<string, number[]>();
+      for (let i = 0; i < pos.count; i++) {
+        const key = `${Math.round(pos.getX(i) * invEps)},${Math.round(pos.getY(i) * invEps)},${Math.round(pos.getZ(i) * invEps)}`;
+        let list = buckets.get(key);
+        if (!list) { list = []; buckets.set(key, list); }
+        list.push(i);
+      }
+      for (let t = 0; t < Math.floor(pos.count / 3); t++) {
+        const i0 = t * 3;
+        const i1 = t * 3 + 1;
+        const i2 = t * 3 + 2;
+        ax.fromBufferAttribute(pos, i0);
+        bx.fromBufferAttribute(pos, i1);
+        cx.fromBufferAttribute(pos, i2);
+        ab.subVectors(bx, ax);
+        ac.subVectors(cx, ax);
+        fn.crossVectors(ab, ac);
+        accum[i0 * 3] += fn.x; accum[i0 * 3 + 1] += fn.y; accum[i0 * 3 + 2] += fn.z;
+        accum[i1 * 3] += fn.x; accum[i1 * 3 + 1] += fn.y; accum[i1 * 3 + 2] += fn.z;
+        accum[i2 * 3] += fn.x; accum[i2 * 3 + 1] += fn.y; accum[i2 * 3 + 2] += fn.z;
+      }
+      const out = new Float32Array(pos.count * 3);
+      for (const list of buckets.values()) {
+        let sx = 0, sy = 0, sz = 0;
+        for (const vi of list) {
+          sx += accum[vi * 3];
+          sy += accum[vi * 3 + 1];
+          sz += accum[vi * 3 + 2];
+        }
+        const len = Math.hypot(sx, sy, sz) || 1;
+        for (const vi of list) {
+          out[vi * 3] = sx / len;
+          out[vi * 3 + 1] = sy / len;
+          out[vi * 3 + 2] = sz / len;
+        }
+      }
+      geo.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+    };
+
+    // Cached warm additive radial glow sprite for brazier flames
+    const glowCanvas = document.createElement('canvas');
+    glowCanvas.width = 64;
+    glowCanvas.height = 64;
+    const gCtx = glowCanvas.getContext('2d')!;
+    const gGrad = gCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gGrad.addColorStop(0, 'rgba(255,214,140,0.92)');
+    gGrad.addColorStop(0.35, 'rgba(251,146,60,0.55)');
+    gGrad.addColorStop(0.75, 'rgba(234,88,12,0.16)');
+    gGrad.addColorStop(1, 'rgba(234,88,12,0)');
+    gCtx.fillStyle = gGrad;
+    gCtx.fillRect(0, 0, 64, 64);
+    const flameGlowTex = new THREE.CanvasTexture(glowCanvas);
+    const flameGlowMat = new THREE.SpriteMaterial({
+      map: flameGlowTex,
+      color: '#fb923c',
+      transparent: true,
+      opacity: 0.50,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+
+    // Grounded stone braziers, thick X-frame siege barricades, mossy shrubs & heraldic banners
+    const stonePillarMat = new THREE.MeshStandardMaterial({ color: '#78716c', roughness: 0.88, metalness: 0.06 });
     const ironMat = new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.42, metalness: 0.78 });
     const emberMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ea580c').multiplyScalar(1.35), toneMapped: false });
     const flameOuterMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#f97316').multiplyScalar(1.45), toneMapped: false });
     const flameInnerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fef08a').multiplyScalar(1.5), toneMapped: false });
-    const woodMat = new THREE.MeshStandardMaterial({ color: '#5c4028', roughness: 0.88 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#563c24', roughness: 0.90 });
+    const stakeTipMat = new THREE.MeshStandardMaterial({ color: '#7d5a38', roughness: 0.86 });
     const allyBannerMat = new THREE.MeshStandardMaterial({ map: this.makeHeraldicFlagTexture(true), roughness: 0.82, side: THREE.DoubleSide });
     const enemyBannerMat = new THREE.MeshStandardMaterial({ map: this.makeHeraldicFlagTexture(false), roughness: 0.82, side: THREE.DoubleSide });
-    const rockMat = new THREE.MeshStandardMaterial({ color: '#6b675e', roughness: 0.92, metalness: 0.04 });
+    const rockMat = new THREE.MeshStandardMaterial({ color: '#5b584f', roughness: 0.92, metalness: 0.04, bumpMap: bumpTex, bumpScale: 0.22 });
+    const shrubDarkMat = new THREE.MeshStandardMaterial({ color: '#284524', roughness: 0.90 });
+    const shrubLightMat = new THREE.MeshStandardMaterial({ color: '#3b5d2e', roughness: 0.88 });
+    const prng = seededRand(8088);
 
-    for (const zSide of [-17.6, 17.6]) {
+    const addSiegeStakeCluster = (sx: number, sz: number, faceDir: number) => {
+      const grp = new THREE.Group();
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.24, 0.24), woodMat);
+      beam.position.set(0, 0.56, 0);
+      beam.castShadow = true;
+      beam.receiveShadow = true;
+      grp.add(beam);
+      for (const ox of [-1.25, 0, 1.25]) {
+        const sA = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.75, 6), stakeTipMat);
+        sA.position.set(ox, 0.62, -faceDir * 0.14);
+        sA.rotation.x = faceDir * 0.58;
+        sA.rotation.z = (prng() - 0.5) * 0.12;
+        sA.castShadow = true;
+        grp.add(sA);
+        const sB = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.65, 6), woodMat);
+        sB.position.set(ox + 0.14, 0.58, faceDir * 0.12);
+        sB.rotation.x = -faceDir * 0.54;
+        sB.rotation.z = (prng() - 0.5) * 0.12;
+        sB.castShadow = true;
+        grp.add(sB);
+      }
+      const sh = new THREE.Mesh(propShadowGeo, propShadowMat);
+      sh.scale.set(1.75, 1, 0.86);
+      sh.position.y = 0.02;
+      grp.add(sh);
+      grp.position.set(sx, 0, sz);
+      grp.rotation.y = (prng() - 0.5) * 0.32;
+      this.epicEnvGroup.add(grp);
+    };
+
+    const addMossyShrub = (sx: number, sz: number, sc: number) => {
+      const grp = new THREE.Group();
+      const gMain = new THREE.IcosahedronGeometry(0.75 * sc, 1);
+      smoothNonIndexedNormals(gMain);
+      const main = new THREE.Mesh(gMain, shrubDarkMat);
+      main.scale.set(1.25, 0.58, 1.0);
+      main.position.y = 0.20 * sc;
+      main.castShadow = true;
+      main.receiveShadow = true;
+      const gL1 = new THREE.IcosahedronGeometry(0.55 * sc, 1);
+      smoothNonIndexedNormals(gL1);
+      const lobe1 = new THREE.Mesh(gL1, shrubLightMat);
+      lobe1.scale.set(1.15, 0.52, 0.95);
+      lobe1.position.set(0.45 * sc, 0.15 * sc, 0.18 * sc);
+      lobe1.castShadow = true;
+      const gL2 = new THREE.IcosahedronGeometry(0.48 * sc, 1);
+      smoothNonIndexedNormals(gL2);
+      const lobe2 = new THREE.Mesh(gL2, shrubDarkMat);
+      lobe2.scale.set(1.1, 0.48, 0.9);
+      lobe2.position.set(-0.42 * sc, 0.12 * sc, -0.15 * sc);
+      grp.add(main, lobe1, lobe2);
+      grp.position.set(sx, -0.02, sz);
+      this.epicEnvGroup.add(grp);
+    };
+
+    for (const zSide of [-17.8, 17.8]) {
+      const faceInward = zSide < 0 ? 1 : -1;
       for (let bx = -48; bx <= 48; bx += 16) {
-        // Low weathered stone curb block segment instead of rigid fence rail
-        const curb = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.56, 0.92), stonePillarMat);
-        curb.position.set(bx, 0.24, zSide + (zSide < 0 ? 0.5 : -0.5));
-        curb.castShadow = true;
-        curb.receiveShadow = true;
-        this.epicEnvGroup.add(curb);
+        const bxJit = bx + (prng() - 0.5) * 4.4;
+        const bzJit = zSide + (prng() - 0.5) * 2.2;
+
+        // Grounded stone plinth sunk into ground + soft contact shadow
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.34, 1.62), stonePillarMat);
+        plinth.position.set(bxJit, 0.06, bzJit);
+        plinth.rotation.y = (prng() - 0.5) * 0.16;
+        plinth.receiveShadow = true;
+        this.epicEnvGroup.add(plinth);
+
+        const pShadow = new THREE.Mesh(propShadowGeo, propShadowMat);
+        pShadow.position.set(bxJit, 0.02, bzJit);
+        this.epicEnvGroup.add(pShadow);
 
         // Weathered stone parapet pillar + wide cap + forged iron brazier bowl
-        const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.35, 1.22), stonePillarMat);
-        pillar.position.set(bx, 0.68, zSide);
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.16, 1.25, 1.16), stonePillarMat);
+        pillar.position.set(bxJit, 0.72, bzJit);
+        pillar.rotation.y = plinth.rotation.y;
         pillar.castShadow = true;
         pillar.receiveShadow = true;
         this.epicEnvGroup.add(pillar);
 
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.24, 1.42), stonePillarMat);
-        cap.position.set(bx, 1.42, zSide);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.22, 1.38), stonePillarMat);
+        cap.position.set(bxJit, 1.42, bzJit);
+        cap.rotation.y = plinth.rotation.y;
         cap.castShadow = true;
         this.epicEnvGroup.add(cap);
 
-        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.30, 0.36, 8), ironMat);
-        bowl.position.set(bx, 1.72, zSide);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.28, 0.36, 10), ironMat);
+        bowl.position.set(bxJit, 1.70, bzJit);
         bowl.castShadow = true;
         this.epicEnvGroup.add(bowl);
 
-        const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.44, 0.12, 8), emberMat);
-        ember.position.set(bx, 1.88, zSide);
+        const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.42, 0.12, 10), emberMat);
+        ember.position.set(bxJit, 1.86, bzJit);
         this.epicEnvGroup.add(ember);
 
-        const flameGrp = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 6), flameOuterMat);
-        flameGrp.position.set(bx, 2.24, zSide);
-        const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.48, 5), flameInnerMat);
+        const flameGrp = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 7), flameOuterMat);
+        flameGrp.position.set(bxJit, 2.22, bzJit);
+        const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.48, 6), flameInnerMat);
         flameCore.position.set(0, -0.06, 0);
         flameGrp.add(flameCore);
         this.epicEnvGroup.add(flameGrp);
         this.epicFlames.push(flameGrp);
 
+        // Warm additive radial glow halo around flame
+        const flameGlow = new THREE.Sprite(flameGlowMat);
+        flameGlow.position.set(bxJit, 2.34, bzJit);
+        flameGlow.scale.set(2.4, 2.4, 1);
+        this.epicEnvGroup.add(flameGlow);
+
+        if (prng() < 0.65) {
+          addMossyShrub(bxJit + (prng() > 0.5 ? 1.35 : -1.35), bzJit - faceInward * 0.6, 0.6 + prng() * 0.35);
+        }
+
+        // Between braziers: rugged organic X-frame barricades (skip ~20% for natural breaks) & mossy shrubs
+        if (bx < 48) {
+          if (prng() > 0.2) {
+            addSiegeStakeCluster(bx + 8 + (prng() - 0.5) * 3.2, zSide + faceInward * 0.25 + (prng() - 0.5) * 1.6, faceInward);
+          }
+          addMossyShrub(bx + 3.6 + (prng() - 0.5) * 2.2, zSide - faceInward * (0.9 + prng() * 1.1), 0.75 + prng() * 0.55);
+          addMossyShrub(bx + 12.2 + (prng() - 0.5) * 2.2, zSide - faceInward * (0.8 + prng() * 1.1), 0.65 + prng() * 0.5);
+        }
+
         // Heraldic border war banner pole with gold finial
         if (Math.abs(bx) > 8 && Math.abs(bx) % 32 === 16) {
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.4, 6), woodMat);
-          pole.position.set(bx + 4.8, 2.7, zSide + (zSide < 0 ? -0.9 : 0.9));
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.4, 8), woodMat);
+          pole.position.set(bxJit + 4.8, 2.6, bzJit - faceInward * 0.95);
           this.epicEnvGroup.add(pole);
 
           const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.15), bx < 0 ? allyBannerMat : enemyBannerMat);
-          flag.position.set(bx + 5.95, 4.75, pole.position.z);
+          flag.position.set(pole.position.x + 1.15, 4.65, pole.position.z);
           this.epicEnvGroup.add(flag);
           this.epicFlags.push(flag);
         }
@@ -746,26 +1017,25 @@ export class BattleScene {
     this.epicEnvGroup.add(this.buildContinuousRidge(380, 44, -120, 42, 0.036, 0.09, 2.4, farHillMat));
     this.epicEnvGroup.add(this.buildContinuousRidge(320, 26, -70, 32, 0.048, 0.12, 6.1, midHillMat));
 
-    // Clustered 3-tier layered conifer pine trees + scattered highland boulders along north slope
+    // Clustered 3-tier layered conifer pine trees + extra shrubs along north slope
     const trunkMat = new THREE.MeshStandardMaterial({ color: '#463222', roughness: 0.92 });
     const leafDark = new THREE.MeshStandardMaterial({ color: '#213c20', roughness: 0.88 });
     const leafMid = new THREE.MeshStandardMaterial({ color: '#2e4e28', roughness: 0.86 });
     const leafTop = new THREE.MeshStandardMaterial({ color: '#3a5d2e', roughness: 0.86 });
-    const prng = seededRand(8088);
 
     const addPine = (tx: number, tz: number, h: number) => {
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.30, h * 0.34, 5), trunkMat);
-      tr.position.set(tx, h * 0.17, tz);
-      const t1 = new THREE.Mesh(new THREE.ConeGeometry(h * 0.28, h * 0.38, 7), leafDark);
-      t1.position.set(tx, h * 0.44, tz);
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.30, h * 0.34, 7), trunkMat);
+      tr.position.set(tx, h * 0.15, tz);
+      const t1 = new THREE.Mesh(new THREE.ConeGeometry(h * 0.28, h * 0.38, 8), leafDark);
+      t1.position.set(tx, h * 0.42, tz);
       t1.rotation.y = prng() * Math.PI;
       t1.castShadow = true;
-      const t2 = new THREE.Mesh(new THREE.ConeGeometry(h * 0.22, h * 0.34, 7), leafMid);
-      t2.position.set(tx, h * 0.68, tz);
+      const t2 = new THREE.Mesh(new THREE.ConeGeometry(h * 0.22, h * 0.34, 8), leafMid);
+      t2.position.set(tx, h * 0.66, tz);
       t2.rotation.y = prng() * Math.PI;
       t2.castShadow = true;
-      const t3 = new THREE.Mesh(new THREE.ConeGeometry(h * 0.15, h * 0.28, 7), leafTop);
-      t3.position.set(tx, h * 0.88, tz);
+      const t3 = new THREE.Mesh(new THREE.ConeGeometry(h * 0.15, h * 0.28, 8), leafTop);
+      t3.position.set(tx, h * 0.86, tz);
       t3.rotation.y = prng() * Math.PI;
       this.epicEnvGroup.add(tr, t1, t2, t3);
     };
@@ -777,17 +1047,37 @@ export class BattleScene {
       for (let k = 0; k < count; k++) {
         addPine(cx + (prng() - 0.5) * 9.5, cz + (prng() - 0.5) * 5.5, 4.2 + prng() * 4.0);
       }
+      addMossyShrub(cx + (prng() - 0.5) * 7, cz + 2.8, 0.9 + prng() * 0.7);
     }
 
-    for (let i = 0; i < 28; i++) {
-      const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65 + prng() * 1.15, 0), rockMat);
-      const side = i % 3 === 0 ? 19.8 + prng() * 4 : -19.8 - prng() * 14;
-      b.position.set(-72 + prng() * 144, 0.2, side);
-      b.scale.set(1.2 + prng() * 0.7, 0.55 + prng() * 0.45, 0.9 + prng() * 0.6);
-      b.rotation.set(prng() * 0.5, prng() * Math.PI, prng() * 0.5);
+    // Smooth subdivided vertex-noisy boulders sunk gently into meadow with contact shadows
+    for (let i = 0; i < 26; i++) {
+      const r = 0.65 + prng() * 1.1;
+      const bGeo = new THREE.IcosahedronGeometry(r, 2);
+      const pos = bGeo.attributes.position as THREE.BufferAttribute;
+      for (let vi = 0; vi < pos.count; vi++) {
+        const vx = pos.getX(vi);
+        const vy = pos.getY(vi);
+        const vz = pos.getZ(vi);
+        const n = 0.86 + 0.24 * Math.sin(vx * 3.1 + i) * Math.cos(vz * 2.7 - i * 0.7) + 0.08 * Math.sin(vy * 4.2 + i);
+        pos.setXYZ(vi, vx * n, vy * n, vz * n);
+      }
+      smoothNonIndexedNormals(bGeo);
+      const b = new THREE.Mesh(bGeo, rockMat);
+      const sx = -72 + prng() * 144;
+      const side = i % 3 === 0 ? 20.4 + prng() * 4.5 : -20.2 - prng() * 14;
+      const syScale = 0.45 + prng() * 0.35;
+      b.position.set(sx, r * syScale * 0.22 - 0.05, side);
+      b.scale.set(1.2 + prng() * 0.6, syScale, 0.95 + prng() * 0.55);
+      b.rotation.set(prng() * 0.3, prng() * Math.PI, prng() * 0.3);
       b.castShadow = true;
       b.receiveShadow = true;
       this.epicEnvGroup.add(b);
+
+      const bs = new THREE.Mesh(propShadowGeo, propShadowMat);
+      bs.position.set(sx, 0.018, side);
+      bs.scale.setScalar(r * 1.35);
+      this.epicEnvGroup.add(bs);
     }
 
     // Subtle sunlit atmospheric dust motes drifting across the epic warfield
@@ -802,9 +1092,9 @@ export class BattleScene {
     eDustGeo.setAttribute('position', new THREE.BufferAttribute(ePos, 3));
     const eDustMat = new THREE.PointsMaterial({
       color: '#fde68a',
-      size: 0.24,
+      size: 0.22,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.36,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
@@ -1091,6 +1381,10 @@ export class BattleScene {
       if (this.bloomPass) {
         this.bloomPass.setSize(Math.max(1, Math.round(w * 0.5)), Math.max(1, Math.round(h * 0.5)));
       }
+      if (this.fxaaPass) {
+        this.fxaaPass.material.uniforms['resolution'].value.set(1 / Math.max(1, w * dpr), 1 / Math.max(1, h * dpr));
+        this.fxaaPass.enabled = q !== 'low';
+      }
     }
     if (this.bloomPass) this.bloomPass.enabled = q !== 'low';
     this.renderer.shadowMap.enabled = q !== 'low';
@@ -1207,6 +1501,9 @@ export class BattleScene {
       this.composer.setSize(w, h);
       if (this.bloomPass) {
         this.bloomPass.setSize(Math.max(1, Math.round(w * 0.5)), Math.max(1, Math.round(h * 0.5)));
+      }
+      if (this.fxaaPass) {
+        this.fxaaPass.material.uniforms['resolution'].value.set(1 / Math.max(1, w * dpr), 1 / Math.max(1, h * dpr));
       }
     }
     this.markDirty();
@@ -1413,8 +1710,20 @@ export class BattleScene {
     this.camera.position.set(this.currentFocusX + shakeX, height + shakeY, dist);
     this.camera.lookAt(this.currentFocusX, lookY, 0);
 
+    // Track tight shadow frustum to camera focus for ~2x crisper texel density
+    if (this.quality !== 'low' && Math.abs(this.sunLight.target.position.x - this.currentFocusX) > 1.5) {
+      this.sunLight.target.position.set(this.currentFocusX, 0, 0);
+      this.sunLight.position.set(this.currentFocusX - 38, 62, 48);
+      this.sunLight.target.updateMatrixWorld();
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+
     // ========= Hybrid Rendering: Instanced Regiments + Skinned GLB Titans =========
     const instancedUnits: UnitInstance[] = [];
+    const unitLookup = new Map<number, UnitInstance>();
+    for (const u of engine.units) unitLookup.set(u.uid, u);
+    const isEpicTheme = this.battleTheme === 'epic';
+
     const seenTitans = new Set<number>();
     const castShadow = this.quality !== 'low';
     let visualsChanged = false;
@@ -1441,7 +1750,17 @@ export class BattleScene {
         this.visuals.set(u.uid, vis);
         visualsChanged = true;
       }
-      vis.update(u, this.registry, castShadow, this.camera.quaternion, simDt, this.elapsed);
+      const tgt = u.targetUid !== null ? unitLookup.get(u.targetUid) : undefined;
+      vis.update(
+        u,
+        this.registry,
+        castShadow,
+        this.camera.quaternion,
+        simDt,
+        this.elapsed,
+        tgt && !tgt.dead ? { x: tgt.x, z: tgt.z } : null,
+        isEpicTheme,
+      );
     }
     for (const [uid, vis] of this.visuals.entries()) {
       if (!seenTitans.has(uid)) {
@@ -1475,6 +1794,7 @@ export class BattleScene {
       engine.chargeOrderActiveTimer > 0,
       engine.shieldWallActiveTimer > 0,
       castShadow,
+      unitLookup,
     );
 
     this.vfx.syncDrops(engine.drops, simDt, this.elapsed);
@@ -1560,6 +1880,9 @@ export class BattleScene {
     this.clearUnits();
     this.legionRenderer.dispose();
     this.bloomPass?.dispose();
+    this.fxaaPass?.dispose();
+    this.bloomPass = null;
+    this.fxaaPass = null;
     this.composerTarget?.dispose();
     this.envTarget?.dispose();
     this.composer = null;
