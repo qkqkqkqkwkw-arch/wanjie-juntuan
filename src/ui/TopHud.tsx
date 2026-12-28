@@ -55,7 +55,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         <button
           className={`era-badge ${snap.canUpgradeEra ? 'ready' : ''}`}
           onClick={onUpgradeEra}
-          title="战功满条免费升本，或随时花金币直接升本；每45秒自动晋升"
+          title="战功满条免费升本，或随时花金币直接升本；每30秒自动晋升"
           style={{ position: 'relative', overflow: 'hidden' }}
         >
           <div>{eraTopLabel}</div>
@@ -93,7 +93,6 @@ export const TopHud: React.FC<TopHudProps> = ({
         <div className="res-group">
           <span className="res-pill gold">🪙 {snap.gold}</span>
           <span className="res-pill soul">💎 {snap.soul}</span>
-          <span className="res-pill core">🔥 {snap.cores}</span>
           {snap.era < 5 && (
             <span className="res-pill xp">
               战功 {snap.xp}/{snap.xpToNextEra}
@@ -111,7 +110,7 @@ export const TopHud: React.FC<TopHudProps> = ({
           <button className={`hud-chip ${snap.speedMult > 1 ? 'active' : ''}`} onClick={onToggleSpeed} title="切换倍速 1×/2×/3×">
             {snap.speedMult}×
           </button>
-          <button className={`hud-chip ${hasAutoActive ? 'auto-on' : ''}`} onClick={onToggleQuickAuto} title="一键开关自动出兵与精英合体">
+          <button className={`hud-chip ${hasAutoActive ? 'auto-on' : ''}`} onClick={onToggleQuickAuto} title="一键开关智能自动出兵与号令">
             {hasAutoActive ? '● ' : ''}自动
           </button>
           <button className="hud-chip" onClick={onOpenGuide} title="玩法与音效说明">百科</button>

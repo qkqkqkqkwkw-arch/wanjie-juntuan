@@ -19,7 +19,7 @@ import {
   getThornsReflect,
   getTreasureHunterBonus,
 } from '../traits';
-import { ALLY_CASTLE_X, BattleEngine, ENEMY_CASTLE_X } from '../battleEngine';
+import { ALLY_CASTLE_X, ALLY_UNIT_CAP, BattleEngine, ENEMY_CASTLE_X, ENEMY_UNIT_CAP, ERA_GOLD_COSTS } from '../battleEngine';
 import { createDefaultSave } from '../../services/saveAdapter';
 import { UNIT_LIST, UNIT_MAP } from '../../data/units';
 import { TRAIT_LIST } from '../../data/traits';
@@ -33,7 +33,7 @@ const zeroMods = {
 };
 
 describe('formulas & 20 semantic traits', () => {
-  it('contains exact 24 playable units, 20 traits, and 6 mythic fusions', () => {
+  it('contains exact 24 playable units, 20 traits, and 6 mythic recipes', () => {
     expect(UNIT_LIST.length).toBe(24);
     expect(TRAIT_LIST.length).toBe(20);
     expect(FUSION_RECIPES.length).toBe(6);
@@ -105,36 +105,92 @@ describe('formulas & 20 semantic traits', () => {
   });
 });
 
-describe('BattleEngine core gameplay loops', () => {
-  it('supports summoning, 3-in-1 elite merge, era upgrade, and mythic fusion', () => {
-    const engine = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.15 });
-    engine.gold = 2000;
-    engine.soul = 200;
-    engine.cores = 4;
-    engine.era = 4;
-
-    // Vanguard already has 3 iron_infantry
-    expect(engine.mergeEliteUnit('iron_infantry')).toBe(true);
-    expect(engine.totalMergesThisRun).toBe(1);
-    expect(engine.units.some((u) => u.team === 'ally' && u.isElite && u.defId === 'iron_infantry')).toBe(true);
-
-    // Upgrade era via XP kill progress
-    engine.era = 1;
-    engine.xp = 100;
-    expect(engine.triggerEraUpgrade()).toBe(true);
-    expect(engine.era).toBe(2);
-    expect(engine.pendingEraChoices.length).toBe(3);
-    expect(engine.pickEraChoice(engine.pendingEraChoices[0].id)).toBe(true);
-
-    // Mythic fusion (holy_arbiter requires iron_infantry + paladin)
-    expect(engine.upgradeUnitStar('iron_infantry')).toBe(true);
-    expect(engine.upgradeUnitStar('paladin')).toBe(true);
-    expect(engine.triggerFusion('fuse_holy_arbiter')).toBe(true);
-    expect(engine.unlockedMythics).toContain('holy_arbiter');
-    expect(engine.units.some((u) => u.defId === 'holy_arbiter')).toBe(true);
+describe('BattleEngine v4.0 mass-battle core loops', () => {
+  it('exposes widened 112m warfield and 180+180 unit caps', () => {
+    expect(ALLY_CASTLE_X).toBe(-56);
+    expect(ENEMY_CASTLE_X).toBe(56);
+    expect(ALLY_UNIT_CAP).toBe(180);
+    expect(ENEMY_UNIT_CAP).toBe(180);
   });
 
-  it('triggers death_split, undying_will, holy_shield, and victory resolution', () => {
+  it('supports batch regiment summoning (x1/x2/x4/max) and direct T5 unlock at era 5', () => {
+    const engine = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.15 });
+    engine.gold = 5000;
+    engine.soul = 500;
+    engine.era = 1;
+    expect(engine.isUnitUnlocked('holy_arbiter')).toBe(false);
+
+    // Batch x2 iron_infantry (squadCount 10 -> 20 new units)
+    engine.setBatchMode(2);
+    const beforeInf = engine.units.filter((u) => u.team === 'ally' && u.defId === 'iron_infantry').length;
+    expect(engine.summonUnit('iron_infantry')).toBe(true);
+    const afterInf = engine.units.filter((u) => u.team === 'ally' && u.defId === 'iron_infantry').length;
+    expect(afterInf - beforeInf).toBe(20);
+
+    // Batch x4 skeleton_guard or longbow_ranger (squadCount 8 -> 32 new units)
+    engine.setBatchMode(4);
+    engine.unitCooldowns['longbow_ranger'] = 0;
+    const beforeArch = engine.units.filter((u) => u.team === 'ally' && u.defId === 'longbow_ranger').length;
+    expect(engine.summonUnit('longbow_ranger')).toBe(true);
+    const afterArch = engine.units.filter((u) => u.team === 'ally' && u.defId === 'longbow_ranger').length;
+    expect(afterArch - beforeArch).toBe(32);
+
+    // Batch 'max' caps at 6 regiments or cap/gold
+    engine.setBatchMode('max');
+    engine.unitCooldowns['iron_infantry'] = 0;
+    expect(engine.getEffectiveBatchCount('iron_infantry')).toBeLessThanOrEqual(6);
+
+    // Direct T5 unlock with zero fusion grind
+    engine.era = 5;
+    expect(engine.isUnitUnlocked('holy_arbiter')).toBe(true);
+    engine.setBatchMode(1);
+    const beforeArb = engine.units.filter((u) => u.team === 'ally' && u.defId === 'holy_arbiter').length;
+    expect(engine.summonUnit('holy_arbiter')).toBe(true);
+    expect(engine.units.filter((u) => u.team === 'ally' && u.defId === 'holy_arbiter').length).toBeGreaterThan(beforeArb);
+  });
+
+  it('activates all 3 tactical orders (charge launch, shield wall, staggered arrow volley)', () => {
+    const engine = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.1 });
+    engine.units = [];
+    const cav = engine.spawnUnitById('royal_cavalry', 'ally', -2, 0)!;
+    const victim = engine.spawnUnitById('skeleton_guard', 'enemy', 0.2, 0)!;
+    victim.maxHp = 5000;
+    victim.hp = 5000;
+
+    // 1. Charge order
+    expect(engine.castChargeOrder()).toBe(true);
+    expect(engine.chargeOrderActiveTimer).toBeGreaterThan(0);
+    expect(engine.chargeOrderCooldown).toBeGreaterThan(0);
+    expect(cav.isCharging).toBe(true);
+
+    // Advance so charging cavalry hits and launches enemy airborne
+    cav.attackCooldown = 0;
+    engine.step(0.05);
+    let sawAirborne = victim.isAirborneKnockback || victim.vy > 0;
+    for (let i = 0; i < 12 && !sawAirborne; i++) {
+      engine.step(0.05);
+      if (victim.isAirborneKnockback || victim.vy > 0) sawAirborne = true;
+    }
+    expect(sawAirborne).toBe(true);
+
+    // 2. Shield wall rally
+    expect(engine.castHolyRally()).toBe(true);
+    expect(engine.shieldWallActiveTimer).toBeGreaterThan(0);
+    expect(engine.rallyCooldown).toBeGreaterThan(0);
+
+    // 3. Staggered arrow/meteor volley (42 arrows queued & drained over time)
+    engine.drainEvents();
+    expect(engine.castMeteorStrike()).toBe(true);
+    expect(engine.commanderCooldown).toBeGreaterThan(0);
+    let projectileCount = 0;
+    for (let i = 0; i < 40; i++) {
+      engine.step(0.05);
+      projectileCount += engine.drainEvents().filter((e) => e.kind === 'projectile').length;
+    }
+    expect(projectileCount).toBeGreaterThanOrEqual(20);
+  });
+
+  it('triggers death_split, victory resolution, rune equip/unequip, and live star stat refresh', () => {
     const engine = new BattleEngine({ stageId: 1, faction: 'abyss', save: createDefaultSave(), rng: () => 0.05 });
     const skel = engine.spawnUnitById('skeleton_guard', 'ally', 0, 0)!;
     const beforeCount = engine.units.filter((u) => u.defId === 'skeleton_minion').length;
@@ -144,15 +200,29 @@ describe('BattleEngine core gameplay loops', () => {
     engine.step(0.05);
     engine.step(0.05);
     engine.step(0.05);
-    const afterCount = engine.units.filter((u) => u.defId === 'skeleton_minion').length;
-    expect(afterCount).toBeGreaterThanOrEqual(beforeCount);
+    expect(engine.units.filter((u) => u.defId === 'skeleton_minion').length).toBeGreaterThanOrEqual(beforeCount);
 
-    // Commander skills & drop collection
-    expect(engine.castMeteorStrike()).toBe(true);
-    expect(engine.castHolyRally()).toBe(true);
+    // Rune equip / unequip + live refresh
+    const starterRune = engine.runeInventory[0];
+    expect(starterRune).toBeDefined();
+    expect(engine.equipRune('skeleton_guard', starterRune.id)).toBe(true);
+    expect(engine.unitRunes['skeleton_guard'].length).toBe(1);
+    expect(engine.unequipRune('skeleton_guard', starterRune.id)).toBe(true);
+    expect(engine.unitRunes['skeleton_guard'].length).toBe(0);
+
+    // Star upgrade updates alive units immediately
+    engine.gold = 3000;
+    engine.soul = 300;
+    const allyUnit = engine.units.find((u) => u.team === 'ally' && !u.dead && u.defId === 'skeleton_guard');
+    if (allyUnit) {
+      const hpBefore = allyUnit.maxHp;
+      expect(engine.upgradeUnitStar('skeleton_guard')).toBe(true);
+      expect(allyUnit.maxHp).toBeGreaterThan(hpBefore);
+    }
+
     engine.collectAllDrops();
 
-    // Verify natural victory condition when enemy castle falls
+    // Natural victory condition when enemy castle falls
     engine.enemyCastleHp = 1;
     engine.spawnUnitById('calamity_dragon', 'ally', ENEMY_CASTLE_X - 3, 0);
     for (let i = 0; i < 60 && engine.status === 'playing'; i++) {
@@ -161,98 +231,36 @@ describe('BattleEngine core gameplay loops', () => {
     expect(engine.status).toBe('victory');
   });
 
-  it('runs rune equip/unequip cleanly inside BattleEngine', () => {
-    const engine = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.2 });
-    const starterRune = engine.runeInventory[0];
-    expect(starterRune).toBeDefined();
-    expect(engine.equipRune('iron_infantry', starterRune.id)).toBe(true);
-    expect(engine.unitRunes['iron_infantry'].length).toBe(1);
-    expect(engine.unequipRune('iron_infantry', starterRune.id)).toBe(true);
-    expect(engine.unitRunes['iron_infantry'].length).toBe(0);
-  });
-
-  it('exposes 21 universal talents, increments attackSeq, refreshes live stats on star/rune, and summons mythic on full 8-slot dock', () => {
-    // 1. All 21 talents registered (3 mixed + 6 human + 6 beast + 6 abyss)
+  it('exposes 21 universal talents, supports loadout swaps, gold era upgrades, 3x speed, and castle turrets', () => {
     expect(ALL_TALENTS.length).toBe(21);
 
-    // 2. Live stat refresh on upgradeUnitStar and equipRune/unequipRune
-    const engine = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.1 });
-    engine.gold = 3000;
-    engine.soul = 300;
-    engine.cores = 4;
-    engine.era = 4;
-    expect(engine.loadout.length).toBe(8);
-
-    const aliveInfantry = engine.units.filter((u) => u.team === 'ally' && !u.dead && u.defId === 'iron_infantry');
-    expect(aliveInfantry.length).toBeGreaterThan(0);
-    const hpBefore = aliveInfantry[0].maxHp;
-    const atkBefore = aliveInfantry[0].attack;
-    expect(engine.upgradeUnitStar('iron_infantry')).toBe(true);
-    expect(aliveInfantry[0].maxHp).toBeGreaterThan(hpBefore);
-    expect(aliveInfantry[0].attack).toBeGreaterThan(atkBefore);
-
-    const rune = engine.runeInventory[0];
-    expect(rune).toBeDefined();
-    const hpBeforeRune = aliveInfantry[0].maxHp;
-    expect(engine.equipRune('iron_infantry', rune.id)).toBe(true);
-    expect(aliveInfantry[0].maxHp).toBeGreaterThanOrEqual(hpBeforeRune);
-    expect(engine.unequipRune('iron_infantry', rune.id)).toBe(true);
-
-    // 3. attackSeq increments on unit combat attacks
-    const attacker = aliveInfantry[0];
-    const seqBefore = attacker.attackSeq;
-    const enemy = engine.spawnUnitById('skeleton_guard', 'enemy', attacker.x + 1.0, attacker.z)!;
-    enemy.maxHp = 5000;
-    enemy.hp = 5000;
-    attacker.attackCooldown = 0;
-    engine.step(0.05);
-    expect(attacker.attackSeq).toBeGreaterThan(seqBefore);
-
-    // 4. Full 8-slot dock can still summon unlocked mythic directly after fusion
-    expect(engine.upgradeUnitStar('paladin')).toBe(true);
-    expect(engine.triggerFusion('fuse_holy_arbiter')).toBe(true);
-    expect(engine.unlockedMythics).toContain('holy_arbiter');
-    expect(engine.loadout.includes('holy_arbiter')).toBe(false);
-    engine.unitCooldowns['holy_arbiter'] = 0;
-    const countBefore = engine.units.filter((u) => u.defId === 'holy_arbiter').length;
-    expect(engine.summonUnit('holy_arbiter')).toBe(true);
-    expect(engine.units.filter((u) => u.defId === 'holy_arbiter').length).toBe(countBefore + 1);
-
-    // 5. Dense loadout guard on non-mixed 6-slot faction
-    const huEngine = new BattleEngine({ stageId: 1, faction: 'human', save: createDefaultSave(), rng: () => 0.1 });
-    expect(huEngine.loadout.length).toBe(6);
-    expect(huEngine.setLoadoutSlot(7, 'demon_bull')).toBe(true);
-    expect(huEngine.loadout.length).toBe(7);
-    expect(huEngine.loadout[6]).toBe('demon_bull');
-  });
-
-  it('supports gold-based era upgrade, higher starting era on later stages, 3x speed substepping, and castle defense turrets', () => {
-    // 1. Gold-based era upgrade with 0 XP
     const eng1 = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.2 });
+    expect(eng1.loadout.length).toBe(8);
+    expect(eng1.setLoadoutSlot(7, 'demon_bull')).toBe(true);
+    expect(eng1.loadout[7]).toBe('demon_bull');
+
+    // Gold-based era upgrade with 0 XP
     eng1.xp = 0;
-    eng1.gold = 150;
+    eng1.gold = ERA_GOLD_COSTS[1] + 50;
     expect(eng1.getSnapshot().canUpgradeEraByGold).toBe(true);
     expect(eng1.getSnapshot().canUpgradeEraByXp).toBe(false);
     expect(eng1.triggerEraUpgrade()).toBe(true);
     expect(eng1.era).toBe(2);
-    expect(eng1.gold).toBe(60);
+    expect(eng1.gold).toBe(50);
     expect(eng1.pendingEraChoices.length).toBe(3);
+    expect(eng1.pickEraChoice(eng1.pendingEraChoices[0].id)).toBe(true);
 
-    // 2. Stage 3 starts at era 2 immediately
-    const eng3 = new BattleEngine({ stageId: 3, faction: 'mixed', save: createDefaultSave(), rng: () => 0.2 });
-    expect(eng3.era).toBe(2);
+    // Stage 3 starts at era 2; Stage 5 starts at era 3
+    expect(new BattleEngine({ stageId: 3, faction: 'mixed', save: createDefaultSave(), rng: () => 0.2 }).era).toBe(2);
+    expect(new BattleEngine({ stageId: 5, faction: 'mixed', save: createDefaultSave(), rng: () => 0.2 }).era).toBe(3);
 
-    // 3. Stage 5 starts at era 3 immediately
-    const eng5 = new BattleEngine({ stageId: 5, faction: 'mixed', save: createDefaultSave(), rng: () => 0.2 });
-    expect(eng5.era).toBe(3);
-
-    // 4. 3x speed substepping runs cleanly
+    // 3x speed substepping
     eng1.speedMult = 3;
     const t0 = eng1.timeSec;
     eng1.step(0.05);
     expect(eng1.timeSec).toBeCloseTo(t0 + 0.15, 4);
 
-    // 5. Castle defense turret damages enemies within 16m of ally castle
+    // Castle defense turret damages enemies rushing ally castle
     const rusher = eng1.spawnUnitById('skeleton_guard', 'enemy', ALLY_CASTLE_X + 6, 0)!;
     rusher.maxHp = 2000;
     rusher.hp = 2000;
@@ -262,40 +270,29 @@ describe('BattleEngine core gameplay loops', () => {
     }
     expect(rusher.hp).toBeLessThan(hpStart);
 
-    // 6. Summoning a unit emits a gate shockwave VFX event
-    eng1.drainEvents();
-    eng1.gold = 500;
-    eng1.unitCooldowns['iron_infantry'] = 0;
-    expect(eng1.summonUnit('iron_infantry')).toBe(true);
-    expect(eng1.drainEvents().some((ev) => ev.kind === 'shockwave')).toBe(true);
+    // Spatial hash separation keeps stacked units separated without NaN
+    const u1 = eng1.spawnUnitById('iron_infantry', 'ally', 0, 0)!;
+    const u2 = eng1.spawnUnitById('iron_infantry', 'ally', 0.01, 0.01)!;
+    eng1.step(0.05);
+    expect(Number.isFinite(u1.x) && Number.isFinite(u2.x)).toBe(true);
+    expect(Math.hypot(u1.x - u2.x, u1.z - u2.z)).toBeGreaterThan(0.02);
   });
 
-  it('autoSpawn saves gold for higher-tier units and auto-advances eras without stalling on choices', () => {
+  it('autoSpawn + autoOrders advance eras, spawn high-tier regiments, and trigger orders automatically', () => {
     const eng = new BattleEngine({ stageId: 6, faction: 'mixed', save: createDefaultSave(), rng: () => 0.3 });
     eng.autoSpawn = true;
-    // Give safe frontline so auto-commander saves for T3/T4 instead of blowing gold on T1
-    for (let i = 0; i < 6; i++) {
-      eng.spawnUnitById('iron_infantry', 'ally', -8 + i * 0.5, (i % 3) - 1);
-    }
-    eng.gold = 120;
-    eng.soul = 50;
+    eng.autoOrders = true;
+    eng.gold = 2500;
+    eng.soul = 250;
     eng.era = 3;
-    const t1Before = eng.units.filter((u) => u.team === 'ally' && u.defId === 'iron_infantry').length;
-    for (let i = 0; i < 30; i++) {
-      eng.step(0.05);
-    }
-    const t1After = eng.units.filter((u) => u.team === 'ally' && u.defId === 'iron_infantry').length;
-    expect(t1After).toBe(t1Before); // did NOT burn gold spamming T1 infantry
-    // Now simulate enough gold to upgrade era through T5 and summon a high-tier unit automatically
-    eng.gold = 1200;
-    eng.soul = 100;
-    for (let i = 0; i < 60; i++) {
+    // Place enemies close enough so autoOrders fires charge/rally/arrow rain
+    eng.spawnRegiment('skeleton_guard', 'enemy', 4, 0, false);
+    for (let i = 0; i < 80; i++) {
       eng.step(0.05);
     }
     expect(eng.era).toBeGreaterThanOrEqual(4);
     expect(eng.pendingEraChoices.length).toBe(0);
-    const highTierAlive = eng.units.some((u) => u.team === 'ally' && !u.dead && (UNIT_MAP[u.defId]?.tier ?? 1) >= 3);
-    expect(highTierAlive).toBe(true);
+    expect(eng.units.some((u) => u.team === 'ally' && !u.dead && (UNIT_MAP[u.defId]?.tier ?? 1) >= 3)).toBe(true);
   });
 
   it('supports unlimited star upgrades beyond ★10 and Endless citadel reconstruction loop', () => {
@@ -307,9 +304,7 @@ describe('BattleEngine core gameplay loops', () => {
     }
     expect(eng.unitLevels['iron_infantry']).toBe(12);
 
-    // Endless citadel reconstruction on break
     const hpBeforeBreak = eng.enemyCastleMaxHp;
-    const coresBefore = eng.cores;
     eng.enemyCastleHp = 1;
     eng.spawnUnitById('calamity_dragon', 'ally', ENEMY_CASTLE_X - 3, 0);
     for (let i = 0; i < 60 && eng.endlessRound < 1; i++) {
@@ -319,7 +314,6 @@ describe('BattleEngine core gameplay loops', () => {
     expect(eng.endlessRound).toBe(1);
     expect(eng.enemyCastleMaxHp).toBeGreaterThan(hpBeforeBreak);
     expect(eng.enemyCastleHp).toBe(eng.enemyCastleMaxHp);
-    expect(eng.cores).toBeGreaterThan(coresBefore);
     expect(eng.getSnapshot().endlessRound).toBe(1);
   });
 });

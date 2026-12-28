@@ -8,17 +8,18 @@ export interface SoundGuideItem {
 }
 
 export const SOUND_GUIDE_ITEMS: SoundGuideItem[] = [
-  { sound: 'spawn', emoji: '🥁', label: '出兵战鼓', desc: '低沉战鼓「咚」——每派出一个小队时响起' },
-  { sound: 'coin', emoji: '🪙', label: '拾取金币', desc: '清脆双音叮当——吸宝或点中掉落物入账' },
-  { sound: 'heal', emoji: '✨', label: '圣光愈合', desc: '温暖竖琴上行——释放「圣光」全军回血护盾' },
-  { sound: 'meteor', emoji: '☄', label: '流星轰炸', desc: '呼啸下坠+重低爆——释放「流星」砸向敌阵' },
-  { sound: 'era', emoji: '📯', label: '纪元晋升', desc: '铜管五度+钟鸣——T1→T5 升本解锁高阶兵' },
-  { sound: 'boss', emoji: '🚨', label: '首领警报', desc: '低沉双号警示——敌军强力 Boss 降临战线' },
-  { sound: 'mythic', emoji: '👑', label: '神话降临', desc: '战鼓+恢弘和弦——神话兵种锻造/出战' },
+  { sound: 'spawn', emoji: '🥁', label: '方阵出征', desc: '低沉战鼓「咚」——派出整编方阵时响起' },
+  { sound: 'charge', emoji: '⚔', label: '全军冲锋', desc: '铁蹄雷鸣+铜号齐啸——触发冲锋号令挑飞敌阵' },
+  { sound: 'heal', emoji: '🛡', label: '铁壁盾阵', desc: '温暖圣咏+护盾共振——举盾减伤与全军回血' },
+  { sound: 'arrow', emoji: '🏹', label: '万箭齐发', desc: '密集弓弦破空呼啸——高弧箭雨覆压敌阵' },
+  { sound: 'era', emoji: '📯', label: '纪元晋升', desc: '铜管五度+钟鸣——T1→T5 升本直出王牌重器' },
+  { sound: 'boss', emoji: '🚨', label: '统帅警报', desc: '低沉双号警示——敌军巨龙/王牌统帅降临' },
+  { sound: 'coin', emoji: '🪙', label: '拾取战利', desc: '清脆双音叮当——吸宝或拾取金币符文' },
 ];
 
 const CUE_ONLY_SOUNDS = new Set([
   'spawn',
+  'charge',
   'crit',
   'blocked',
   'coin',
@@ -36,7 +37,7 @@ const CUE_ONLY_SOUNDS = new Set([
   'ui',
 ]);
 
-const REVERB_SOUNDS = new Set(['horn', 'boss', 'era', 'mythic', 'heal', 'victory', 'defeat', 'coin', 'merge', 'upgrade']);
+const REVERB_SOUNDS = new Set(['horn', 'charge', 'boss', 'era', 'mythic', 'heal', 'victory', 'defeat', 'coin', 'merge', 'upgrade']);
 
 /**
  * Studio-filtered zero-dependency Web Audio synthesizer.
@@ -124,13 +125,13 @@ export class AudioManager {
     const nowMs = performance.now();
     const minGap =
       sound === 'hit'
-        ? 145
+        ? 110
         : sound === 'crit'
-          ? 130
+          ? 120
           : sound === 'blocked'
             ? 120
             : sound === 'arrow'
-              ? 220
+              ? 150
               : sound === 'magic'
                 ? 240
                 : sound === 'lightning'
@@ -267,9 +268,20 @@ export class AudioManager {
         break;
       }
       case 'horn': {
-        // Warm ancient brass call (G3 -> D4)
-        this.brass(ctx, dest, useReverb, 196.0, 0.28, 0.1, t, 920);
-        this.brass(ctx, dest, useReverb, 293.66, 0.46, 0.12, t + 0.18, 980);
+        // Epic layered brass fifth war-horn (G3 -> D4 -> G4)
+        this.brass(ctx, dest, useReverb, 196.0, 0.34, 0.11, t, 960);
+        this.brass(ctx, dest, useReverb, 293.66, 0.52, 0.12, t + 0.16, 1080);
+        this.brass(ctx, dest, useReverb, 392.0, 0.50, 0.08, t + 0.24, 1200);
+        break;
+      }
+      case 'charge': {
+        // Galloping hoof-thunder + war-horn roar + steel clash accent
+        for (let h = 0; h < 6; h++) {
+          this.tone(ctx, dest, null, 'sine', 95 - h * 3, 42, 0.12, 0.16, t + h * 0.085, 0.004);
+        }
+        this.brass(ctx, dest, useReverb, 220.0, 0.42, 0.12, t + 0.05, 1180);
+        this.brass(ctx, dest, useReverb, 329.63, 0.56, 0.13, t + 0.19, 1320);
+        this.noiseFiltered(ctx, dest, null, 'bandpass', 1900, 720, 0.08, 0.07, t + 0.22, 1.4);
         break;
       }
       case 'boss': {

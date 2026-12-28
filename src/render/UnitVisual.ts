@@ -250,30 +250,31 @@ export class UnitVisual {
       this.eliteHalo.rotation.z += dt * 1.8;
     }
 
-    // HP bar visibility & billboard
+    // HP bar visibility: ONLY Titans / Dragons / Mechs / Bosses keep ultra-sleek thin bar
     const hpRatio = Math.max(0, Math.min(1, unit.hp / Math.max(1, unit.maxHp)));
-    const showHp = !unit.dead && (hpRatio < 0.99 || unit.isElite || unit.isMythic || unit.isBoss);
+    const showHp = !unit.dead && (unit.isBoss || unit.isMythic || unit.scale >= 1.3 || hpRatio < 0.99);
     this.hpBarGroup.visible = showHp;
     if (showHp) {
-      this.hpBarGroup.position.y = unit.y + flyBob + this.model.height * relScale + 0.45;
+      this.hpBarGroup.position.y = unit.y + flyBob + this.model.height * relScale + 0.55;
+      this.hpBarGroup.scale.set(1.15, 0.72, 1);
       this.hpBarGroup.quaternion.copy(cameraQuat);
       this.hpFg.scale.x = Math.max(0.01, hpRatio);
       this.hpFg.position.x = -0.54 * (1 - hpRatio);
     }
 
-    // Death knockback tumble + sink animation
+    // Death knockback tumble + stay fallen then gently sink
     if (unit.dead) {
       this.teamRing.visible = false;
       this.shieldBubble.visible = false;
       this.contactShadow.visible = false;
       if (this.eliteHalo) this.eliteHalo.visible = false;
-      const tumble = Math.min(1, unit.deathTimer / 0.35);
+      const tumble = Math.min(1, unit.deathTimer / 0.38);
       xOff = -unit.facing * tumble * 0.48;
-      pitchX = -tumble * 0.62;
-      if (unit.deathTimer < 0.35) {
+      pitchX = -tumble * 1.1;
+      if (unit.deathTimer < 0.38) {
         yOff += Math.sin(tumble * Math.PI) * 0.25;
-      } else {
-        yOff -= (unit.deathTimer - 0.35) * 1.55;
+      } else if (unit.deathTimer > 3.2) {
+        yOff -= (unit.deathTimer - 3.2) * 1.4;
       }
     }
 

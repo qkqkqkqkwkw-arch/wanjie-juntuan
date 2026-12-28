@@ -1,21 +1,25 @@
 import React, { useState } from 'react';
-import { BattleSnapshot } from '../core/types';
+import { BatchMode, BattleSnapshot } from '../core/types';
 import { ARMOR_TYPE_LABELS, calcUpgradeCost, computeEffectiveUnitStats, COUNTER_MATRIX, DAMAGE_TYPE_LABELS } from '../core/formulas';
 import { UNIT_LIST, UNIT_MAP } from '../data/units';
 import { TRAIT_LIST, TRAIT_MAP } from '../data/traits';
-import { FUSION_RECIPES } from '../data/fusions';
-import { RACE_MAP } from '../data/races';
 
-type DockTab = 'summon' | 'upgrade' | 'fusion' | 'codex';
+type DockTab = 'summon' | 'upgrade' | 'codex';
+
+const BATCH_OPTIONS: Array<{ value: BatchMode; label: string }> = [
+  { value: 1, label: '×1队' },
+  { value: 2, label: '×2营' },
+  { value: 4, label: '×4团' },
+  { value: 'max', label: '满编' },
+];
 
 interface CommandDockProps {
   snap: BattleSnapshot;
   portraits?: Record<string, string>;
+  onSetBatchMode: (mode: BatchMode) => void;
   onSummon: (defId: string) => void;
   onCardBlocked?: (reason: string) => void;
-  onMerge: (defId: string) => void;
   onUpgrade: (defId: string) => void;
-  onFuse: (recipeId: string) => void;
   onInspect: (defId: string) => void;
   onSwapLoadout: (slotIndex: number, unitId: string) => void;
 }
@@ -23,11 +27,10 @@ interface CommandDockProps {
 export const CommandDock: React.FC<CommandDockProps> = ({
   snap,
   portraits,
+  onSetBatchMode,
   onSummon,
   onCardBlocked,
-  onMerge,
   onUpgrade,
-  onFuse,
   onInspect,
   onSwapLoadout,
 }) => {
@@ -35,57 +38,66 @@ export const CommandDock: React.FC<CommandDockProps> = ({
   const [codexSub, setCodexSub] = useState<'units' | 'traits' | 'matrix'>('units');
   const [swapSlotIdx, setSwapSlotIdx] = useState<number>(7);
 
-  const anyMergeable = Object.values(snap.mergeableByDef).some(Boolean);
-  const readyFusionCount = FUSION_RECIPES.filter((r) => {
-    const aliveA = snap.aliveByDef[r.ingredientA] ?? 0;
-    const aliveB = snap.aliveByDef[r.ingredientB] ?? 0;
-    const okA = aliveA >= r.minLiveEach || (snap.unitLevels[r.ingredientA] ?? 1) >= r.minStarEach;
-    const okB = aliveB >= r.minLiveEach || (snap.unitLevels[r.ingredientB] ?? 1) >= r.minStarEach;
-    return okA && okB && snap.gold >= r.costGold && snap.soul >= r.costSoul && snap.cores >= r.costCore;
-  }).length;
-
   const isUnlocked = (id: string) => {
     const def = UNIT_MAP[id];
     if (!def) return false;
-    if (def.isMythic) return snap.unlockedMythics.includes(id);
-    if (snap.unlockedMercenaries.includes(id)) return true;
-    return snap.era >= Math.min(def.tier, 4);
+    if (snap.unlockedMercenaries.includes(id) || snap.unlockedMythics.includes(id)) return true;
+    return snap.era >= def.tier;
   };
 
-  const reservePool = Array.from(
-    new Set([
-      ...(snap.faction === 'mixed' ? (RACE_MAP.mixed.reserveUnits ?? []) : []),
-      ...snap.unlockedMercenaries,
-      ...snap.unlockedMythics,
-    ]),
-  ).filter((uid) => !snap.loadout.includes(uid) && Boolean(UNIT_MAP[uid]));
+  const reservePool = UNIT_LIST.map((u) => u.id).filter((uid) => !snap.loadout.includes(uid));
+
+  const getDisplayBatch = (defId: string): { mult: number; totalUnits: number; gold: number; soul: number } => {
+    const def = UNIT_MAP[defId];
+    if (!def) return { mult: 1, totalUnits: 1, gold: 0, soul: 0 };
+    const squadSize = Math.max(1, def.squadCount + (def.tier <= 2 ? snap.mods.squadBonus : 0));
+    const room = Math.max(0, snap.allyCap - snap.allyCount);
+    const maxByCap = Math.max(1, Math.floor(room / squadSize));
+    const maxByGold = def.costGold > 0 ? Math.floor(snap.gold / def.costGold) : 6;
+    const maxBySoul = def.costSoul > 0 ? Math.floor(snap.soul / def.costSoul) : 6;
+    const affordMax = Math.max(1, Math.min(maxByGold, maxBySoul, maxByCap, 6));
+    const mult = snap.batchMode === 'max' ? affordMax : snap.batchMode;
+    return {
+      mult,
+      totalUnits: squadSize * mult,
+      gold: def.costGold * mult,
+      soul: def.costSoul * mult,
+    };
+  };
 
   return (
     <section className={`command-dock ${tab !== 'summon' ? 'drawer-open' : ''}`}>
-      <div className="dock-tabs">
-        <button className={`dock-tab ${tab === 'summon' ? 'active' : ''}`} onClick={() => setTab('summon')}>
-          出兵 {anyMergeable && <span className="tab-dot" />}
-        </button>
-        <button
-          className={`dock-tab ${tab === 'upgrade' ? 'active' : ''}`}
-          onClick={() => setTab(tab === 'upgrade' ? 'summon' : 'upgrade')}
-        >
-          强化·词条 {snap.runeInventory.length > 0 && <span className="tab-dot" />}
-          {tab === 'upgrade' && <span style={{ fontSize: 10, opacity: 0.78 }}>✕</span>}
-        </button>
-        <button
-          className={`dock-tab ${tab === 'fusion' ? 'active' : ''}`}
-          onClick={() => setTab(tab === 'fusion' ? 'summon' : 'fusion')}
-        >
-          神话合成 {readyFusionCount > 0 && <span style={{ fontSize: 10 }}>({readyFusionCount})</span>}
-          {tab === 'fusion' && <span style={{ fontSize: 10, opacity: 0.78 }}>✕</span>}
-        </button>
-        <button
-          className={`dock-tab ${tab === 'codex' ? 'active' : ''}`}
-          onClick={() => setTab(tab === 'codex' ? 'summon' : 'codex')}
-        >
-          图鉴·克制 {tab === 'codex' && <span style={{ fontSize: 10, opacity: 0.78 }}>✕</span>}
-        </button>
+      <div className="dock-tabs dock-tabs-v4">
+        <div className="dock-tab-group">
+          <button className={`dock-tab ${tab === 'summon' ? 'active' : ''}`} onClick={() => setTab('summon')}>
+            出兵方阵
+          </button>
+          <button
+            className={`dock-tab ${tab === 'upgrade' ? 'active' : ''}`}
+            onClick={() => setTab(tab === 'upgrade' ? 'summon' : 'upgrade')}
+          >
+            强化·符文 {snap.runeInventory.length > 0 && <span className="tab-dot" />}
+            {tab === 'upgrade' && <span style={{ fontSize: 10, opacity: 0.78 }}>✕</span>}
+          </button>
+          <button
+            className={`dock-tab ${tab === 'codex' ? 'active' : ''}`}
+            onClick={() => setTab(tab === 'codex' ? 'summon' : 'codex')}
+          >
+            编队·图鉴 {tab === 'codex' && <span style={{ fontSize: 10, opacity: 0.78 }}>✕</span>}
+          </button>
+        </div>
+
+        <div className="batch-bar" role="group" aria-label="批量出兵倍率">
+          {BATCH_OPTIONS.map((opt) => (
+            <button
+              key={String(opt.value)}
+              className={`batch-btn ${snap.batchMode === opt.value ? 'active' : ''}`}
+              onClick={() => onSetBatchMode(opt.value)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="dock-body">
@@ -100,36 +112,29 @@ export const CommandDock: React.FC<CommandDockProps> = ({
               if (!def) return null;
               const unlocked = isUnlocked(id);
               const cd = snap.unitCooldowns[id] ?? 0;
-              const cdPct = unlocked && def.cooldown > 0 ? Math.min(100, (cd / def.cooldown) * 100) : 0;
-              const canAfford = snap.gold >= def.costGold && snap.soul >= def.costSoul;
+              const cdPct = unlocked && def.cooldown > 0 ? Math.min(100, (cd / (def.cooldown * 1.25)) * 100) : 0;
+              const disp = getDisplayBatch(id);
+              const canAffordOne = snap.gold >= def.costGold && snap.soul >= def.costSoul;
+              const canAffordBatch = snap.gold >= disp.gold && snap.soul >= disp.soul;
               const star = snap.unitLevels[id] ?? 1;
               const alive = snap.aliveByDef[id] ?? 0;
-              const canMerge = Boolean(snap.mergeableByDef[id]);
 
               return (
                 <div
                   key={id}
                   data-faction={def.faction}
-                  className={`unit-card ${def.isMythic ? 'mythic' : ''} ${unlocked ? (canAfford && cd <= 0 ? 'ready' : 'cant-afford') : 'locked'}`}
+                  className={`unit-card ${def.isMythic ? 'mythic' : ''} ${unlocked ? (canAffordOne && cd <= 0 ? 'ready' : 'cant-afford') : 'locked'}`}
                   onClick={() => {
                     if (!unlocked) {
-                      const reqEra = Math.min(def.tier, 4);
-                      const msg = def.isMythic
-                        ? `${def.shortName} 为神话兵种：请先切到「神话合成」锻造解锁`
-                        : `${def.shortName} 需 T${reqEra} 解锁：点顶栏中央「⬆ 升本」花战功或金币立即解锁`;
-                      onCardBlocked?.(msg);
+                      onCardBlocked?.(`${def.shortName} 需 T${def.tier} 解锁：点顶栏「⬆ 升本」直开全部王牌`);
                       return;
                     }
                     if (cd > 0) {
                       onCardBlocked?.(`${def.shortName} 冷却中（剩余 ${Math.ceil(cd)} 秒）`);
                       return;
                     }
-                    if (snap.gold < def.costGold) {
-                      onCardBlocked?.(`金币不足：召唤 ${def.shortName} 需 🪙${def.costGold}（当前 ${snap.gold}）`);
-                      return;
-                    }
-                    if (snap.soul < def.costSoul) {
-                      onCardBlocked?.(`魂晶不足：召唤 ${def.shortName} 需 💎${def.costSoul}（当前 ${snap.soul}）`);
+                    if (!canAffordOne) {
+                      onCardBlocked?.(`资源不足：单队 ${def.shortName} 需 🪙${def.costGold}${def.costSoul > 0 ? ` / 💎${def.costSoul}` : ''}`);
                       return;
                     }
                     onSummon(id);
@@ -139,21 +144,16 @@ export const CommandDock: React.FC<CommandDockProps> = ({
                   <button
                     className="unit-info-trigger"
                     onClick={(e) => { e.stopPropagation(); onInspect(id); }}
-                    title="查看真实参数与词条"
+                    title="查看真实参数与符文"
                   >
                     i
                   </button>
-                  {canMerge && (
-                    <button
-                      className="merge-btn"
-                      onClick={(e) => { e.stopPropagation(); onMerge(id); }}
-                    >
-                      合体★
-                    </button>
-                  )}
+                  <span className="squad-pill">×{disp.totalUnits}</span>
                   <div className="unit-top-meta">
-                    <span style={{ marginLeft: 18 }}>★{star}</span>
-                    {!canMerge && <span style={{ color: '#cbd5e1' }}>场{alive}</span>}
+                    <span style={{ marginLeft: 18 }}>
+                      ★{star}
+                      {alive > 0 && <span style={{ color: '#cbd5e1', marginLeft: 3 }}>场{alive}</span>}
+                    </span>
                   </div>
                   <div className="unit-medallion">
                     {portraits?.[id] ? (
@@ -165,11 +165,11 @@ export const CommandDock: React.FC<CommandDockProps> = ({
                   <div className="unit-name">{def.shortName}</div>
                   <div className="unit-costs">
                     {!unlocked ? (
-                      <span className="unit-lock-tag">🔒T{Math.min(def.tier, 4)}</span>
+                      <span className="unit-lock-tag">🔒T{def.tier}</span>
                     ) : (
                       <>
-                        <span className="g">{def.costGold}</span>
-                        {def.costSoul > 0 && <span className="s">/{def.costSoul}魂</span>}
+                        <span className="g" style={{ opacity: canAffordBatch ? 1 : 0.72 }}>{disp.gold}</span>
+                        {disp.soul > 0 && <span className="s">/{disp.soul}魂</span>}
                       </>
                     )}
                   </div>
@@ -199,7 +199,7 @@ export const CommandDock: React.FC<CommandDockProps> = ({
                       <div>
                         <strong style={{ fontSize: 12.5, color: def.accentColor }}>{def.name} ★{star}</strong>
                         <div style={{ fontSize: 10.5, color: '#cbd5e1' }}>
-                          血 {eff.stats.maxHp} · 攻 {eff.stats.attack} · DPS {eff.dps} · 甲 {eff.stats.armor} · 符文 {runes.length}/2
+                          整编 {eff.squadCount}人 · 血 {eff.stats.maxHp} · 攻 {eff.stats.attack} · 甲 {eff.stats.armor} · 符文 {runes.length}/2
                         </div>
                       </div>
                     </div>
@@ -227,118 +227,14 @@ export const CommandDock: React.FC<CommandDockProps> = ({
                 </div>
               );
             })}
-            {reservePool.length > 0 && (
-              <div className="row-card">
-                <div className="row-card-head">
-                  <strong style={{ fontSize: 12, color: '#fde68a' }}>自由换将 / 雇佣与神话替补</strong>
-                  <span style={{ fontSize: 10, color: '#cbd5e1' }}>替换槽 #{swapSlotIdx + 1}</span>
-                </div>
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  {snap.loadout.map((uid, idx) => (
-                    <button
-                      key={`${uid}-${idx}`}
-                      className={`hud-chip ${swapSlotIdx === idx ? 'active' : ''}`}
-                      onClick={() => setSwapSlotIdx(idx)}
-                    >
-                      {idx + 1}:{UNIT_MAP[uid]?.shortName ?? uid}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                  {reservePool.map((uid) => {
-                    const d = UNIT_MAP[uid];
-                    if (!d) return null;
-                    return (
-                      <button
-                        key={uid}
-                        className="btn-ghost"
-                        style={{ minHeight: 26, fontSize: 10.5, padding: '2px 7px', borderColor: d.isMythic ? '#f59e0b' : undefined }}
-                        onClick={() => onSwapLoadout(swapSlotIdx, uid)}
-                      >
-                        {d.iconEmoji} {d.shortName}{d.isMythic ? '(神话)' : ''}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === 'fusion' && (
-          <div className="list-grid cols-2">
-            {FUSION_RECIPES.map((r) => {
-              const res = UNIT_MAP[r.resultUnitId];
-              const a = UNIT_MAP[r.ingredientA];
-              const b = UNIT_MAP[r.ingredientB];
-              const unlockedMythic = snap.unlockedMythics.includes(r.resultUnitId);
-              const inDock = snap.loadout.includes(r.resultUnitId);
-              const mythicCd = snap.unitCooldowns[r.resultUnitId] ?? 0;
-              const canSummonMythic = unlockedMythic && mythicCd <= 0 && res && snap.gold >= res.costGold && snap.soul >= res.costSoul;
-              const okA = (snap.aliveByDef[r.ingredientA] ?? 0) >= r.minLiveEach || (snap.unitLevels[r.ingredientA] ?? 1) >= r.minStarEach;
-              const okB = (snap.aliveByDef[r.ingredientB] ?? 0) >= r.minLiveEach || (snap.unitLevels[r.ingredientB] ?? 1) >= r.minStarEach;
-              const canPay = snap.gold >= r.costGold && snap.soul >= r.costSoul && snap.cores >= r.costCore;
-              const canFuse = okA && okB && canPay;
-              return (
-                <div className={`row-card ${canFuse || canSummonMythic ? 'highlight' : ''}`} key={r.id}>
-                  <div className="row-card-head">
-                    <div>
-                      <strong style={{ fontSize: 13, color: res?.accentColor ?? '#fde047' }}>
-                        {res?.iconEmoji} {r.name} {unlockedMythic && <span style={{ fontSize: 10, color: '#4ade80' }}>[已解锁]</span>}
-                      </strong>
-                      <div style={{ fontSize: 10.5, color: '#cbd5e1' }}>
-                        <span style={{ color: okA ? '#4ade80' : '#fca5a5' }}>{a?.shortName}(场{snap.aliveByDef[r.ingredientA] ?? 0}/★{snap.unitLevels[r.ingredientA] ?? 1})</span>
-                        {' + '}
-                        <span style={{ color: okB ? '#4ade80' : '#fca5a5' }}>{b?.shortName}(场{snap.aliveByDef[r.ingredientB] ?? 0}/★{snap.unitLevels[r.ingredientB] ?? 1})</span>
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      {unlockedMythic && res && (
-                        <>
-                          <button className="btn-gold" disabled={!canSummonMythic} onClick={() => onSummon(r.resultUnitId)}>
-                            {mythicCd > 0 ? `冷却${Math.ceil(mythicCd)}s` : `出战 🪙${res.costGold}/💎${res.costSoul}`}
-                          </button>
-                          {!inDock && (
-                            <button
-                              className="btn-ghost"
-                              onClick={() => onSwapLoadout(snap.loadout.length < 8 ? snap.loadout.length : 7, r.resultUnitId)}
-                            >
-                              放进出兵栏
-                            </button>
-                          )}
-                        </>
-                      )}
-                      {!unlockedMythic && (
-                        <button className="btn-gold" disabled={!canFuse} onClick={() => onFuse(r.id)}>
-                          锻造 🪙{r.costGold}/💎{r.costSoul}/🔥{r.costCore}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div style={{ fontSize: 10.5, color: '#94a3b8' }}>{r.description}</div>
-                  {res && (
-                    <div className="trait-row">
-                      {res.traits.map((tid) => {
-                        const t = TRAIT_MAP[tid];
-                        return (
-                          <span key={tid} className="trait-pill" style={{ color: t.color, background: t.bgColor }}>
-                            {t.shortTag}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
           </div>
         )}
 
         {tab === 'codex' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button className={`hud-chip ${codexSub === 'units' ? 'active' : ''}`} onClick={() => setCodexSub('units')}>
-                全部 24 兵种
+                自由编队 / 24兵种
               </button>
               <button className={`hud-chip ${codexSub === 'traits' ? 'active' : ''}`} onClick={() => setCodexSub('traits')}>
                 20 语义词条
@@ -349,28 +245,62 @@ export const CommandDock: React.FC<CommandDockProps> = ({
             </div>
 
             {codexSub === 'units' && (
-              <div className="list-grid cols-2">
-                {UNIT_LIST.map((u) => (
-                  <button
-                    key={u.id}
-                    className="row-card"
-                    style={{ textAlign: 'left' }}
-                    onClick={() => onInspect(u.id)}
-                  >
-                    <div className="row-card-head">
-                      <strong style={{ color: u.accentColor, fontSize: 12 }}>
-                        {u.iconEmoji} {u.name} <span style={{ color: '#94a3b8', fontSize: 10 }}>T{u.tier}</span>
-                      </strong>
-                      <span style={{ fontSize: 10, color: '#fde68a' }}>
-                        {DAMAGE_TYPE_LABELS[u.damageType]} / {ARMOR_TYPE_LABELS[u.armorType]}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: 10.5, color: '#cbd5e1' }}>
-                      HP {u.stats.maxHp} · ATK {u.stats.attack} · 射程 {u.stats.range}m · 甲 {u.stats.armor} / 抗 {u.stats.magicRes}
-                    </div>
-                  </button>
-                ))}
-              </div>
+              <>
+                <div className="row-card">
+                  <div className="row-card-head">
+                    <strong style={{ fontSize: 12, color: '#fde68a' }}>更换上阵出兵槽（点下方替补兵种换入槽 #{swapSlotIdx + 1}）</strong>
+                  </div>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    {snap.loadout.map((uid, idx) => (
+                      <button
+                        key={`${uid}-${idx}`}
+                        className={`hud-chip ${swapSlotIdx === idx ? 'active' : ''}`}
+                        onClick={() => setSwapSlotIdx(idx)}
+                      >
+                        {idx + 1}:{UNIT_MAP[uid]?.shortName ?? uid}
+                      </button>
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    {reservePool.map((uid) => {
+                      const d = UNIT_MAP[uid];
+                      if (!d) return null;
+                      return (
+                        <button
+                          key={uid}
+                          className="btn-ghost"
+                          style={{ minHeight: 26, fontSize: 10.5, padding: '2px 7px', borderColor: d.isMythic ? '#f59e0b' : undefined }}
+                          onClick={() => onSwapLoadout(swapSlotIdx, uid)}
+                        >
+                          {d.shortName} · T{d.tier} ({d.squadCount}人)
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="list-grid cols-2">
+                  {UNIT_LIST.map((u) => (
+                    <button
+                      key={u.id}
+                      className="row-card"
+                      style={{ textAlign: 'left' }}
+                      onClick={() => onInspect(u.id)}
+                    >
+                      <div className="row-card-head">
+                        <strong style={{ color: u.accentColor, fontSize: 12 }}>
+                          {u.name} <span style={{ color: '#94a3b8', fontSize: 10 }}>T{u.tier} · {u.squadCount}人/队</span>
+                        </strong>
+                        <span style={{ fontSize: 10, color: '#fde68a' }}>
+                          {DAMAGE_TYPE_LABELS[u.damageType]} / {ARMOR_TYPE_LABELS[u.armorType]}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 10.5, color: '#cbd5e1' }}>
+                        HP {u.stats.maxHp} · ATK {u.stats.attack} · 射程 {u.stats.range}m · 甲 {u.stats.armor} / 抗 {u.stats.magicRes}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
 
             {codexSub === 'traits' && (

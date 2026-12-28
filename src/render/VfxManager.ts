@@ -35,11 +35,13 @@ export class VfxManager {
   private sphereGeo = new THREE.SphereGeometry(0.24, 10, 10);
   private sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
   private arrowGeo = new THREE.CylinderGeometry(0.055, 0.09, 1.35, 6);
-  private arrowTipGeo = new THREE.ConeGeometry(0.13, 0.42, 6);
+  private arrowTipGeo = new THREE.ConeGeometry(0.11, 0.36, 6);
   private ringGeo = new THREE.RingGeometry(0.65, 1.0, 28);
   private pillarGeo = new THREE.CylinderGeometry(0.45, 1.15, 16, 16, 1, true);
   private slashGeo = new THREE.RingGeometry(0.55, 1.08, 18, 1, -Math.PI * 0.45, Math.PI * 0.9);
   private breathGeo = new THREE.ConeGeometry(1.5, 1.0, 12, 1, true);
+  private projMatCache = new Map<string, THREE.MeshBasicMaterial>();
+  private arrowTipMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fffbeb').multiplyScalar(1.35), toneMapped: false });
 
   constructor(scene: THREE.Scene, registry: ModelRegistry) {
     this.scene = scene;
@@ -50,12 +52,46 @@ export class VfxManager {
     this.breathGeo.rotateZ(Math.PI / 2);
   }
 
+  private getProjMat(hex: string): THREE.MeshBasicMaterial {
+    let m = this.projMatCache.get(hex);
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({ color: this.hdrColor(hex, 1.45), toneMapped: false });
+      this.projMatCache.set(hex, m);
+    }
+    return m;
+  }
+
   private hdrColor(hex: string, mult = 1.55): THREE.Color {
     return new THREE.Color(hex).multiplyScalar(mult);
   }
 
+  public spawnChargeDust(x: number, z: number, facing: number): void {
+    if (this.effects.length > 130) return;
+    const mat = new THREE.MeshBasicMaterial({
+      color: '#d6c7a9',
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    const puff = new THREE.Mesh(this.sphereGeo, mat);
+    puff.position.set(x - facing * 0.65, 0.25, z + (Math.random() - 0.5) * 0.6);
+    const s0 = 0.7 + Math.random() * 0.45;
+    puff.scale.setScalar(s0);
+    this.scene.add(puff);
+    this.effects.push({
+      obj: puff,
+      t: 0,
+      dur: 0.48,
+      update: (p) => {
+        puff.position.y = 0.25 + p * 0.9;
+        puff.scale.setScalar(s0 * (1 + p * 1.45));
+        mat.opacity = (1 - p) * 0.42;
+      },
+    });
+  }
+
   public spawnSparks(x: number, y: number, z: number, color: string, count = 6): void {
-    if (this.effects.length > 110) return;
+    if (this.effects.length > 120) return;
     for (let i = 0; i < count; i++) {
       const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
       const mesh = new THREE.Mesh(this.sparkGeo, mat);
@@ -81,33 +117,33 @@ export class VfxManager {
   }
 
   public spawnHitBurst(x: number, y: number, z: number, color: string, isCrit = false): void {
-    if (this.effects.length > 110) return;
+    if (this.effects.length > 120) return;
     const flashMat = new THREE.MeshBasicMaterial({
       color: isCrit ? '#fef08a' : '#ffffff',
       transparent: true,
-      opacity: isCrit ? 0.96 : 0.78,
+      opacity: isCrit ? 0.85 : 0.65,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const flash = new THREE.Mesh(this.sphereGeo, flashMat);
     flash.position.set(x, y, z);
-    const startS = isCrit ? 1.55 : 0.88;
+    const startS = isCrit ? 1.25 : 0.72;
     flash.scale.setScalar(startS);
     this.scene.add(flash);
     this.effects.push({
       obj: flash,
       t: 0,
-      dur: isCrit ? 0.24 : 0.16,
+      dur: isCrit ? 0.22 : 0.14,
       update: (p) => {
-        flash.scale.setScalar(startS * (1 + p * (isCrit ? 1.9 : 1.3)));
-        flashMat.opacity = (1 - p) * (isCrit ? 0.96 : 0.78);
+        flash.scale.setScalar(startS * (1 + p * (isCrit ? 1.6 : 1.1)));
+        flashMat.opacity = (1 - p) * (isCrit ? 0.85 : 0.65);
       },
     });
     if (isCrit) {
       const ringMat = new THREE.MeshBasicMaterial({
         color: '#fde047',
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.8,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -118,22 +154,22 @@ export class VfxManager {
       this.effects.push({
         obj: ring,
         t: 0,
-        dur: 0.34,
+        dur: 0.30,
         update: (p) => {
-          ring.scale.setScalar(0.5 + p * 2.9);
-          ringMat.opacity = (1 - p) * 0.9;
+          ring.scale.setScalar(0.5 + p * 2.4);
+          ringMat.opacity = (1 - p) * 0.8;
         },
       });
     }
-    this.spawnSparks(x, y, z, color, isCrit ? 8 : 4);
+    this.spawnSparks(x, y, z, color, isCrit ? 6 : 3);
   }
 
   public spawnDust(x: number, z: number, scale = 1): void {
-    if (this.effects.length > 110) return;
+    if (this.effects.length > 120) return;
     const mat = new THREE.MeshBasicMaterial({
-      color: '#cbd5e1',
+      color: '#d6c7a9',
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.44,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -147,34 +183,15 @@ export class VfxManager {
       dur: 0.42,
       update: (p) => {
         ring.scale.setScalar((0.35 + p * 1.9) * scale);
-        mat.opacity = (1 - p) * 0.48;
+        mat.opacity = (1 - p) * 0.44;
       },
     });
   }
 
   public spawnDeathPop(x: number, y: number, z: number, color: string): void {
     if (this.effects.length > 110) return;
-    const mat = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.85,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const ring = new THREE.Mesh(this.ringGeo, mat);
-    ring.position.set(x, 0.16, z);
-    this.scene.add(ring);
-    this.effects.push({
-      obj: ring,
-      t: 0,
-      dur: 0.42,
-      update: (p) => {
-        ring.scale.setScalar(0.45 + p * 2.3);
-        mat.opacity = (1 - p) * 0.85;
-      },
-    });
-    this.spawnSparks(x, y, z, color, 7);
+    this.spawnDust(x, z, 0.85);
+    this.spawnSparks(x, y, z, color, 4);
   }
 
   public spawnSmoke(x: number, y: number, z: number, isEmber = false): void {
@@ -205,16 +222,20 @@ export class VfxManager {
     });
   }
 
+  public spawnSlashArc(x: number, y: number, z: number, facing: number, color: string, scale = 1): void {
+    this.handleEvent({ kind: 'slash', x, y, z, facing, color, scale });
+  }
+
   public handleEvent(ev: BattleEvent): void {
     switch (ev.kind) {
       case 'projectile': {
+        if (this.projectiles.length >= 220) break;
         const isArrow = ev.kindTag === 'arrow';
-        const col = this.hdrColor(ev.color, 1.55);
-        const mat = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
+        const mat = this.getProjMat(ev.color);
         let mesh: THREE.Object3D;
         if (isArrow) {
           const arrowMesh = new THREE.Mesh(this.arrowGeo, mat);
-          const tip = new THREE.Mesh(this.arrowTipGeo, new THREE.MeshBasicMaterial({ color: this.hdrColor('#ffffff', 1.7), toneMapped: false }));
+          const tip = new THREE.Mesh(this.arrowTipGeo, this.arrowTipMat);
           tip.position.x = 0.72;
           arrowMesh.add(tip);
           mesh = arrowMesh;
@@ -231,7 +252,7 @@ export class VfxManager {
           arc: ev.arc,
           color: ev.color,
           t: 0,
-          dur: Math.max(0.12, dist / Math.max(8, ev.speed)),
+          dur: Math.max(0.18, dist / Math.max(8, ev.speed)),
         });
         break;
       }
@@ -477,18 +498,19 @@ export class VfxManager {
       const z = pr.z1 + (pr.z2 - pr.z1) * p;
       const y = pr.y1 + (pr.y2 - pr.y1) * p + Math.sin(p * Math.PI) * pr.arc;
       pr.mesh.position.set(x, y, z);
-      const dx = pr.x2 - pr.x1;
-      pr.mesh.rotation.y = dx >= 0 ? 0 : Math.PI;
+
+      // Align arrow along parabolic tangent so arrows arc upward then dive sharply!
+      const vx = pr.x2 - pr.x1;
+      const vz = pr.z2 - pr.z1;
+      const vy = (pr.y2 - pr.y1) + Math.cos(p * Math.PI) * Math.PI * pr.arc;
+      const hLen = Math.max(0.01, Math.hypot(vx, vz));
+      pr.mesh.rotation.order = 'YXZ';
+      pr.mesh.rotation.y = Math.atan2(-vz, vx);
+      pr.mesh.rotation.z = Math.atan2(vy, hLen);
+
       if (p >= 1) {
         this.spawnHitBurst(pr.x2, pr.y2, pr.z2, pr.color, false);
         this.scene.remove(pr.mesh);
-        (pr.mesh.material as THREE.Material).dispose();
-        pr.mesh.traverse((child) => {
-          if (child !== pr.mesh && (child as THREE.Mesh).isMesh) {
-            const m = (child as THREE.Mesh).material;
-            if (m && !Array.isArray(m)) m.dispose();
-          }
-        });
         this.projectiles.splice(i, 1);
       }
     }

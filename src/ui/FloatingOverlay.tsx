@@ -1,45 +1,52 @@
 import React from 'react';
-import { BattleSnapshot, CameraMode } from '../core/types';
+import { BattleSnapshot, BattleTheme, CameraMode } from '../core/types';
 import { FloatingTextScreen } from '../render/BattleScene';
 
 const CAMERA_LABELS: Record<CameraMode, string> = {
-  overview: '视角：广角',
-  follow: '视角：前线',
-  hero: '视角：特写',
+  overview: '视角：45°全景',
+  follow: '视角：冲锋近景',
+  hero: '视角：高空俯瞰',
 };
 
 interface FloatingOverlayProps {
   snap: BattleSnapshot;
+  battleTheme: BattleTheme;
   floaters: FloatingTextScreen[];
   actionToast?: string | null;
   showResetPan: boolean;
   cameraMode: CameraMode;
   onCycleCameraMode: () => void;
   onResetPan: () => void;
-  onMeteor: () => void;
+  onChargeOrder: () => void;
   onRally: () => void;
+  onMeteor: () => void;
   onCollectAll: () => void;
 }
 
 export const FloatingOverlay: React.FC<FloatingOverlayProps> = ({
   snap,
+  battleTheme,
   floaters,
   actionToast,
   showResetPan,
   cameraMode,
   onCycleCameraMode,
   onResetPan,
-  onMeteor,
+  onChargeOrder,
   onRally,
+  onMeteor,
   onCollectAll,
 }) => {
-  const meteorReady = snap.commanderCooldown <= 0;
+  const chargeReady = snap.chargeOrderCooldown <= 0;
+  const chargeActive = snap.chargeOrderActiveTimer > 0;
   const rallyReady = snap.rallyCooldown <= 0;
+  const rallyActive = snap.shieldWallActiveTimer > 0;
+  const volleyReady = snap.commanderCooldown <= 0;
 
   return (
     <>
       <div className="bottom-left-tools">
-        <button className="cam-mode-btn" onClick={onCycleCameraMode} title="切换镜头距离">
+        <button className="cam-mode-btn" onClick={onCycleCameraMode} title="切换镜头角度与距离">
           {CAMERA_LABELS[cameraMode]}
         </button>
         {showResetPan && (
@@ -78,13 +85,33 @@ export const FloatingOverlay: React.FC<FloatingOverlayProps> = ({
             <span className="fab-cd">{snap.dropsUncollected} 件</span>
           </button>
         )}
-        <button className={`fab-btn heal ${rallyReady ? '' : 'disabled'}`} onClick={onRally} disabled={!rallyReady}>
-          <span>✨ 圣光</span>
-          <span className="fab-cd">{rallyReady ? '就绪' : `${Math.ceil(snap.rallyCooldown)}s`}</span>
+        <button
+          className={`fab-btn charge ${chargeActive ? 'order-active' : chargeReady ? '' : 'disabled'}`}
+          onClick={onChargeOrder}
+          disabled={!chargeReady}
+        >
+          <span>⚔ 冲锋</span>
+          <span className="fab-cd">
+            {chargeActive ? `${Math.ceil(snap.chargeOrderActiveTimer)}s` : chargeReady ? '就绪' : `${Math.ceil(snap.chargeOrderCooldown)}s`}
+          </span>
         </button>
-        <button className={`fab-btn ${meteorReady ? '' : 'disabled'}`} onClick={onMeteor} disabled={!meteorReady}>
-          <span>☄ 流星</span>
-          <span className="fab-cd">{meteorReady ? '就绪' : `${Math.ceil(snap.commanderCooldown)}s`}</span>
+        <button
+          className={`fab-btn heal ${rallyActive ? 'order-active' : rallyReady ? '' : 'disabled'}`}
+          onClick={onRally}
+          disabled={!rallyReady}
+        >
+          <span>🛡 盾阵</span>
+          <span className="fab-cd">
+            {rallyActive ? `${Math.ceil(snap.shieldWallActiveTimer)}s` : rallyReady ? '就绪' : `${Math.ceil(snap.rallyCooldown)}s`}
+          </span>
+        </button>
+        <button
+          className={`fab-btn ${volleyReady ? '' : 'disabled'}`}
+          onClick={onMeteor}
+          disabled={!volleyReady}
+        >
+          <span>{battleTheme === 'scifi' ? '☄ 轰炸' : '🏹 箭雨'}</span>
+          <span className="fab-cd">{volleyReady ? '就绪' : `${Math.ceil(snap.commanderCooldown)}s`}</span>
         </button>
       </div>
     </>
@@ -115,8 +142,6 @@ export const ResultModal: React.FC<ResultModalProps> = ({ snap, onNextStage, onE
           <div className="stat-box"><div className="stat-val">{snap.score}</div><div className="stat-lbl">战局积分</div></div>
           <div className="stat-box"><div className="stat-val" style={{ color: '#fde047' }}>+{snap.earnedEssence}</div><div className="stat-lbl">精粹奖励</div></div>
           <div className="stat-box"><div className="stat-val">T{snap.era}</div><div className="stat-lbl">达成纪元</div></div>
-          <div className="stat-box"><div className="stat-val">{snap.totalMergesThisRun}</div><div className="stat-lbl">精英合体</div></div>
-          <div className="stat-box"><div className="stat-val">{snap.totalFusionsThisRun}</div><div className="stat-lbl">神话合成</div></div>
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
           {hasNextStage && (

@@ -19,7 +19,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
       <div className="guide-shell" onClick={(e) => e.stopPropagation()}>
         <header className="guide-header">
           <div>
-            <div className="guide-kicker">一页看懂 · 不再盲点</div>
+            <div className="guide-kicker">一页看懂 · 45° 史诗大战场</div>
             <h2 className="guide-title">📖 玩法说明</h2>
           </div>
           <button className="btn-gold" style={{ minHeight: 34, padding: '0 14px' }} onClick={onClose}>
@@ -32,10 +32,10 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
             核心图标
           </button>
           <button className={`dock-tab ${tab === 'growth' ? 'active' : ''}`} onClick={() => setTab('growth')}>
-            变强与合成
+            整编与升阶
           </button>
           <button className={`dock-tab ${tab === 'controls' ? 'active' : ''}`} onClick={() => setTab('controls')}>
-            操作与音效
+            号令与音效
           </button>
           <button className={`dock-tab ${tab === 'rules' ? 'active' : ''}`} onClick={() => setTab('rules')}>
             克制与词条
@@ -48,43 +48,43 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
               <div className="guide-card">
                 <div className="guide-badge" style={{ background: 'rgba(250, 204, 21, 0.16)', color: '#fde047' }}>🪙</div>
                 <div>
-                  <strong>金币（主要货币）</strong>
-                  <p>每秒自动涨、杀敌或吸宝获得；用来出兵、升星强化与神话合成。</p>
+                  <strong>金币（军费核心）</strong>
+                  <p>每秒自动涨、杀敌或吸宝获得；用来批量整编出兵、无限升星与提前升纪元。</p>
                 </div>
               </div>
               <div className="guide-card">
                 <div className="guide-badge" style={{ background: 'rgba(192, 132, 252, 0.18)', color: '#d8b4fe' }}>💎</div>
                 <div>
-                  <strong>魂晶（高阶兵货币）</strong>
-                  <p>击杀敌军与 T2 后自动产出；用来召唤圣骑/魔牛/巨龙与升星。</p>
+                  <strong>魂晶（高阶兵资源）</strong>
+                  <p>击杀敌军与 T2 后自动产出；用来召唤骑兵团、魔牛、巨龙、T5 王牌与升星强化。</p>
                 </div>
               </div>
               <div className="guide-card">
-                <div className="guide-badge" style={{ background: 'rgba(249, 115, 22, 0.18)', color: '#fdba74' }}>🔥</div>
+                <div className="guide-badge" style={{ background: 'rgba(245, 158, 11, 0.18)', color: '#fde68a' }}>×4团</div>
                 <div>
-                  <strong>融合核（稀缺素材）</strong>
-                  <p>混编开局送 1 枚，击杀首领/精英或纪元选卡掉落；用于锻造 6 大神话兵种。</p>
+                  <strong>批量整编倍率（底栏右侧）</strong>
+                  <p>自由切换「×1队 / ×2营 / ×4团 / 满编」，一次点击拉出十几至几十名士兵整排冲锋。</p>
                 </div>
               </div>
               <div className="guide-card">
                 <div className="guide-badge" style={{ background: 'rgba(253, 224, 71, 0.18)', color: '#fef08a' }}>✨</div>
                 <div>
                   <strong>精粹（永久继承）</strong>
-                  <p>每局结算与首次合成奖励；回主界面点「全族通用天赋」永久强化所有对局。</p>
+                  <p>每局结算奖励；回主界面点「天赋」永久强化所有种族的血攻、军费、攻速与城防。</p>
                 </div>
               </div>
               <div className="guide-card">
                 <div className="guide-badge" style={{ background: 'rgba(56, 189, 248, 0.18)', color: '#7dd3fc' }}>T1–T5</div>
                 <div>
-                  <strong>纪元与战功进度</strong>
-                  <p>45秒自动升本；杀敌攒战功可免费点顶栏「⬆ 升本」，也可随时直接花金币秒升本，高关开局自带更高纪元。</p>
+                  <strong>纪元直开王牌</strong>
+                  <p>每 30 秒自动晋升；也可靠战功免费点顶栏「⬆ 升本」或花金币秒升，升到 T5 直接解锁全部王牌军团。</p>
                 </div>
               </div>
               <div className="guide-card">
                 <div className="guide-badge" style={{ background: 'rgba(239, 68, 68, 0.16)', color: '#fca5a5' }}>🏰</div>
                 <div>
-                  <strong>主堡血量与人口</strong>
-                  <p>蓝色「我堡」vs 红色「敌堡」，拆毁敌堡获胜；斜杠数字如 10/120 表示在场人数/上限。</p>
+                  <strong>主堡血量与 360 同屏</strong>
+                  <p>112×29m 宽阔大战场，我方蓝堡 vs 敌方红堡；斜杠数字如 48/180 表示当前在场兵力/上限。</p>
                 </div>
               </div>
             </div>
@@ -96,34 +96,34 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
                 <div className="guide-card">
                   <div className="guide-badge" style={{ background: 'rgba(245, 158, 11, 0.2)', color: '#fde047' }}>①</div>
                   <div>
-                    <strong>三合一精英合体（合体★）</strong>
-                    <p>场内同一种普通兵存活 ≥ 3 个时，召唤卡右上角亮起「合体★」；点击合成 1 名 1.5× 大体型精英并震退周围敌军。</p>
+                    <strong>零合成负担 · 直开全军团</strong>
+                    <p>已移除繁琐三合一与神话融合，资源全部留给大兵团拉满；升至对应纪元即可直接派驻全部 T1–T5 兵种。</p>
                   </div>
                 </div>
                 <div className="guide-card">
                   <div className="guide-badge" style={{ background: 'rgba(56, 189, 248, 0.2)', color: '#7dd3fc' }}>②</div>
                   <div>
-                    <strong>升星强化（场内实时生效）</strong>
-                    <p>切到「强化·词条」消耗金币+魂晶升星（最高 ★10），已上场的同兵种会立刻冒光柱并同步提升血攻。</p>
+                    <strong>无限升星强化（实时生效）</strong>
+                    <p>切到「强化·符文」消耗金币+魂晶升星（可突破 ★10 无限升级），在场同兵种立刻冒光柱同步强化血攻。</p>
                   </div>
                 </div>
                 <div className="guide-card">
                   <div className="guide-badge" style={{ background: 'rgba(192, 132, 252, 0.2)', color: '#e9d5ff' }}>③</div>
                   <div>
                     <strong>战利品符文镶嵌（2 槽装卸）</strong>
-                    <p>击杀掉落白/蓝/紫/金品质词条卷轴；点兵种「词条/符文」即可装卸，随时替换零损耗。</p>
+                    <p>击杀敌军与首领掉落白/蓝/紫/金品质符文；点兵种「词条/符文」自由装卸，随时替换零损耗。</p>
                   </div>
                 </div>
                 <div className="guide-card">
                   <div className="guide-badge" style={{ background: 'rgba(234, 88, 12, 0.22)', color: '#fed7aa' }}>④</div>
                   <div>
-                    <strong>6 大跨阶神话合成</strong>
-                    <p>集齐前置兵种（在场或升到指定星级）+ 融合核，在「神话合成」锻造终极单位，解锁后可直接点「出战」。</p>
+                    <strong>24 兵种自由编队（8 槽）</strong>
+                    <p>在「编队·图鉴」里可随时将任意未上阵兵种换入底栏 8 槽，自由混搭重装方阵、骑兵楔阵与巨兽机甲。</p>
                   </div>
                 </div>
               </div>
               <div className="guide-note">
-                🌟 提示：主界面的「全族通用天赋」（21 项）对所有种族同时生效；想自由混搭三大阵营主力推荐开局选「万界混编」。
+                🌟 提示：主界面或暂停菜单可随时切换「史诗冷兵器 / 星穹科幻」双战场主题，以及「极简 / 完整 / 关闭」伤害跳字模式。
               </div>
             </div>
           )}
@@ -134,29 +134,29 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
                 <div className="guide-card">
                   <div className="guide-badge" style={{ background: 'rgba(245, 158, 11, 0.16)', color: '#fde68a' }}>⚔</div>
                   <div>
-                    <strong>出兵与查看参数</strong>
-                    <p>点底栏卡片派兵（有冷却遮罩）；点卡片左上角小「i」暂停战局并查看真实 DPS、护甲与符文槽。</p>
+                    <strong>批量出兵与查看参数</strong>
+                    <p>先在底栏右侧选「×1队 / ×2营 / ×4团 / 满编」，再点兵卡整排派兵；点卡片左上角「i」暂停并查看 DPS/护甲/符文。</p>
                   </div>
                 </div>
                 <div className="guide-card">
-                  <div className="guide-badge" style={{ background: 'rgba(34, 197, 94, 0.16)', color: '#86efac' }}>✨</div>
+                  <div className="guide-badge" style={{ background: 'rgba(34, 197, 94, 0.16)', color: '#86efac' }}>📣</div>
                   <div>
-                    <strong>指挥官主动技（右下角）</strong>
-                    <p>「☄ 流星」轰炸敌前排并眩晕灼烧；「✨ 圣光」全军回血加盾；有掉落物时出现「🧲 吸宝」一键收取。</p>
+                    <strong>三大军团号令（右下角）</strong>
+                    <p>「⚔ 冲锋」全军提速+骑兵挑飞敌兵；「🛡 盾阵」全军减伤 35%+护盾回血；「🏹 箭雨/☄ 轰炸」42 发抛物线覆盖打击。</p>
                   </div>
                 </div>
                 <div className="guide-card">
-                  <div className="guide-badge" style={{ background: 'rgba(56, 189, 248, 0.16)', color: '#7dd3fc' }}>👆</div>
+                  <div className="guide-badge" style={{ background: 'rgba(56, 189, 248, 0.16)', color: '#7dd3fc' }}>🎥</div>
                   <div>
-                    <strong>视角移动与缩放</strong>
-                    <p>单指左右拖动看整条战线，双指捏合（或滚轮）自由缩放；滑偏后点左下角「⌖ 回前线」一键复位。</p>
+                    <strong>45° 三档视角与拖动缩放</strong>
+                    <p>左下角切换「45°全景 / 冲锋近景 / 高空俯瞰」；单指拖动看整条战线，双指捏合/滚轮缩放，滑偏后点「⌖ 回前线」。</p>
                   </div>
                 </div>
                 <div className="guide-card">
                   <div className="guide-badge" style={{ background: 'rgba(148, 163, 184, 0.18)', color: '#e2e8f0' }}>⚙</div>
                   <div>
-                    <strong>战术菜单 & 安卓全屏 App</strong>
-                    <p>直接横拿手机自动横屏即可畅玩；若想隐藏浏览器地址栏，点浏览器菜单「添加到主屏幕」以独立 App 打开，无系统弹窗遮挡。</p>
+                    <strong>智能托管 &amp; 锁屏防误转</strong>
+                    <p>顶栏「自动」一键开启升纪元+批量出兵+自动号令；主界面与菜单可设「锁横屏 / 锁竖屏」防手机误转。</p>
                   </div>
                 </div>
               </div>
@@ -235,7 +235,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
           )}
 
           <div className="guide-credits">
-            3D 模型源自 Quaternius &amp; KayKit（CC0-1.0），经 Blender 4.0.2 瘦身锻造 · 二期可扩展云存档
+            GPU Instanced 军团兵模 + 巨兽/机甲 GLB（CC0-1.0 · Quaternius &amp; KayKit，经 Blender 4.0.2 锻造）· 双主题可实时切换
           </div>
         </div>
       </div>

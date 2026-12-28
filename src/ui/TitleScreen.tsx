@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FactionId, OrientationMode, PersistentSave, QualityTier } from '../core/types';
+import { BattleTheme, FactionId, OrientationMode, PersistentSave, QualityTier } from '../core/types';
 import { ALL_TALENTS, RACE_LIST } from '../data/races';
 import { STAGE_LIST } from '../data/stages';
 
@@ -16,11 +16,13 @@ interface TitleScreenProps {
   loadingProgress: number;
   modelsReady: boolean;
   orientationMode: OrientationMode;
+  battleTheme: BattleTheme;
   forceRotate: boolean;
   onSelectFaction: (f: FactionId) => void;
   onSelectStage: (id: number) => void;
   onBuyTalent: (talentId: string) => void;
   onSetQuality: (q: QualityTier) => void;
+  onToggleBattleTheme: () => void;
   onCycleOrientation: () => void;
   onExportSave: () => string;
   onImportSave: (code: string) => boolean;
@@ -35,11 +37,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   loadingProgress,
   modelsReady,
   orientationMode,
+  battleTheme,
   forceRotate,
   onSelectFaction,
   onSelectStage,
   onBuyTalent,
   onSetQuality,
+  onToggleBattleTheme,
   onCycleOrientation,
   onExportSave,
   onImportSave,
@@ -52,6 +56,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   const [ioMsg, setIoMsg] = useState('');
 
   const qLabel = save.quality === 'low' ? '流畅' : save.quality === 'medium' ? '高清' : '2K+ 超清';
+  const themeLabel = battleTheme === 'scifi' ? '星穹科幻' : '史诗冷兵器';
 
   return (
     <div
@@ -60,9 +65,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       data-rotate={forceRotate ? 'cw90' : 'none'}
     >
       <div className="title-hero">
-        <div className="title-kicker">2K+ 星穹科幻魔幻 · 安卓 / 电脑自适应</div>
+        <div className="title-kicker">45° 史诗大战场 · 360人同屏军团冲锋</div>
         <h1 className="title-main">万界军团：纪元对推</h1>
-        <p className="title-sub">96m 长战线 · 24兵种机甲巨龙 · 无限升星 · 无尽轮回</p>
+        <p className="title-sub">112×29m 宽阔战场 · 批量整编方阵 · 骑兵挑飞箭雨 · 双主题自由切换</p>
       </div>
 
       <div className="section-label">
@@ -77,13 +82,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             onClick={() => onSelectFaction(r.id)}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ color: r.color, fontSize: 14 }}>{r.name}</strong>
+              <strong style={{ color: r.color, fontSize: 13 }}>{r.name}</strong>
               <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'rgba(56,189,248,0.18)', color: '#bae6fd' }}>
                 {r.badge}
               </span>
             </div>
-            <div style={{ fontSize: 11, color: '#e2e8f0', fontWeight: 700 }}>{r.subtitle}</div>
-            <div style={{ fontSize: 10.5, color: '#cbd5e1', lineHeight: 1.35 }}>{r.passiveSummary}</div>
+            <div style={{ fontSize: 10.5, color: '#e2e8f0', fontWeight: 700 }}>{r.subtitle}</div>
+            <div className="race-passive" style={{ fontSize: 10, color: '#cbd5e1', lineHeight: 1.3 }}>{r.passiveSummary}</div>
           </button>
         ))}
       </div>
@@ -101,8 +106,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               className={`stage-btn ${selectedStage === st.id ? 'selected' : ''}`}
               onClick={() => onSelectStage(st.id)}
             >
-              <strong style={{ fontSize: 12, color: st.isEndless ? '#e879f9' : '#f8fafc' }}>{st.name}</strong>
-              <span style={{ fontSize: 10, color: '#cbd5e1' }}>{st.difficulty}</span>
+              <strong style={{ fontSize: 11.5, color: st.isEndless ? '#e879f9' : '#f8fafc' }}>{st.name}</strong>
+              <span style={{ fontSize: 9.5, color: '#cbd5e1' }}>{st.difficulty}</span>
               {perk && <span className="stage-perk">{perk}</span>}
             </button>
           );
@@ -110,10 +115,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </div>
 
       <button className="start-cta" onClick={onStart}>
-        {modelsReady ? '立即出征开战' : `加载 3D 机甲兵模中 (${Math.round(loadingProgress * 100)}%) · 点此直接开战`}
+        {modelsReady ? '立即出征开战' : `加载巨兽/机甲兵模中 (${Math.round(loadingProgress * 100)}%) · 点此直接开战`}
       </button>
 
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+      <div className="title-tools-row">
         <button
           className="btn-ghost"
           style={{ borderColor: '#38bdf8', color: '#bae6fd', background: 'rgba(12, 74, 110, 0.45)' }}
@@ -121,8 +126,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         >
           玩法说明
         </button>
+        <button
+          className={`btn-ghost ${battleTheme === 'scifi' ? 'active-chip' : ''}`}
+          style={battleTheme === 'epic' ? { borderColor: '#f59e0b', color: '#fde68a' } : undefined}
+          onClick={onToggleBattleTheme}
+        >
+          战场：{themeLabel}
+        </button>
         <button className="btn-ghost" onClick={() => setShowTalents(true)}>
-          通用天赋 ({ALL_TALENTS.length} · 精粹{save.essence})
+          天赋 ({ALL_TALENTS.length} · 精粹{save.essence})
         </button>
         <button
           className="btn-ghost"

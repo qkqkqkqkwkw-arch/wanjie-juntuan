@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BattleSnapshot, CameraMode, OrientationMode, QualityTier } from '../core/types';
+import { BattleSnapshot, BattleTheme, CameraMode, DamageNumberMode, OrientationMode, QualityTier } from '../core/types';
 import { AudioMode } from '../render/AudioManager';
 
 const ORIENT_LABELS: Record<OrientationMode, string> = {
@@ -8,18 +8,28 @@ const ORIENT_LABELS: Record<OrientationMode, string> = {
   portrait: '锁竖屏',
 };
 
+const DMG_LABELS: Record<DamageNumberMode, string> = {
+  off: '关闭',
+  minimal: '极简',
+  full: '完整',
+};
+
 interface BattleMenuModalProps {
   snap: BattleSnapshot;
   cameraMode: CameraMode;
   quality: QualityTier;
+  battleTheme: BattleTheme;
+  damageNumbers: DamageNumberMode;
   orientationMode: OrientationMode;
   audioMode: AudioMode;
   onClose: () => void;
   onToggleAutoSpawn: () => void;
-  onToggleAutoMerge: () => void;
+  onToggleAutoOrders: () => void;
   onSetCameraMode: (mode: CameraMode) => void;
   onResetPan: () => void;
   onCycleQuality: () => void;
+  onToggleBattleTheme: () => void;
+  onCycleDamageNumbers: () => void;
   onCycleOrientation: () => void;
   onCycleAudioMode: () => void;
   onFullscreenLandscape: () => void;
@@ -31,14 +41,18 @@ export const BattleMenuModal: React.FC<BattleMenuModalProps> = ({
   snap,
   cameraMode,
   quality,
+  battleTheme,
+  damageNumbers,
   orientationMode,
   audioMode,
   onClose,
   onToggleAutoSpawn,
-  onToggleAutoMerge,
+  onToggleAutoOrders,
   onSetCameraMode,
   onResetPan,
   onCycleQuality,
+  onToggleBattleTheme,
+  onCycleDamageNumbers,
   onCycleOrientation,
   onCycleAudioMode,
   onFullscreenLandscape,
@@ -48,6 +62,7 @@ export const BattleMenuModal: React.FC<BattleMenuModalProps> = ({
   const [confirmExit, setConfirmExit] = useState(false);
 
   const qLabel = quality === 'low' ? '流畅' : quality === 'medium' ? '高清' : '2K+ 超清';
+  const themeLabel = battleTheme === 'scifi' ? '星穹科幻' : '史诗冷兵器';
   const audioLabel = audioMode === 'full' ? '完整音效' : audioMode === 'cues' ? '仅关键提示' : '静音';
   const audioIcon = audioMode === 'full' ? '🔊' : audioMode === 'cues' ? '🔔' : '🔇';
   const isFullscreen = typeof document !== 'undefined' && Boolean(document.fullscreenElement);
@@ -62,7 +77,7 @@ export const BattleMenuModal: React.FC<BattleMenuModalProps> = ({
         </div>
 
         <div className="menu-group">
-          <div className="menu-group-label">战斗托管（智能攒钱升本出高阶/神话兵）</div>
+          <div className="menu-group-label">战斗托管（智能升纪元 + 批量出兵 + 自动号令）</div>
           <div className="menu-row">
             <button
               className={`menu-chip ${snap.autoSpawn ? 'active' : ''}`}
@@ -71,10 +86,10 @@ export const BattleMenuModal: React.FC<BattleMenuModalProps> = ({
               智能自动出兵：{snap.autoSpawn ? '已开启' : '关闭'}
             </button>
             <button
-              className={`menu-chip ${snap.autoMerge ? 'active' : ''}`}
-              onClick={onToggleAutoMerge}
+              className={`menu-chip ${snap.autoOrders ? 'active' : ''}`}
+              onClick={onToggleAutoOrders}
             >
-              自动精英合体：{snap.autoMerge ? '已开启' : '关闭'}
+              智能自动号令：{snap.autoOrders ? '已开启' : '关闭'}
             </button>
           </div>
         </div>
@@ -83,9 +98,9 @@ export const BattleMenuModal: React.FC<BattleMenuModalProps> = ({
           <div className="menu-group-label">战场视角</div>
           <div className="menu-row">
             {([
-              ['overview', '广角'],
-              ['follow', '前线'],
-              ['hero', '特写'],
+              ['overview', '45°全景'],
+              ['follow', '冲锋近景'],
+              ['hero', '高空俯瞰'],
             ] as const).map(([mode, label]) => (
               <button
                 key={mode}
@@ -102,8 +117,20 @@ export const BattleMenuModal: React.FC<BattleMenuModalProps> = ({
         </div>
 
         <div className="menu-group">
-          <div className="menu-group-label">画面、方向与音效</div>
+          <div className="menu-group-label">主题、跳字、画质与方向</div>
           <div className="menu-row">
+            <button
+              className={`menu-chip ${battleTheme === 'scifi' ? 'active' : ''}`}
+              onClick={onToggleBattleTheme}
+            >
+              战场：{themeLabel}
+            </button>
+            <button
+              className={`menu-chip ${damageNumbers !== 'off' ? 'active' : ''}`}
+              onClick={onCycleDamageNumbers}
+            >
+              跳字：{DMG_LABELS[damageNumbers]}
+            </button>
             <button className="menu-chip" onClick={onCycleQuality}>
               画质：{qLabel}
             </button>

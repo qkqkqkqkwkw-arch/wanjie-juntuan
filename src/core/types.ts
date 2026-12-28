@@ -7,6 +7,9 @@ export type RuneRarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type QualityTier = 'low' | 'medium' | 'high';
 export type CameraMode = 'follow' | 'overview' | 'hero';
 export type OrientationMode = 'auto' | 'landscape' | 'portrait';
+export type BattleTheme = 'epic' | 'scifi';
+export type DamageNumberMode = 'off' | 'minimal' | 'full';
+export type BatchMode = 1 | 2 | 4 | 'max';
 
 export type TraitId =
   | 'iron_wall'
@@ -263,6 +266,14 @@ export interface UnitInstance {
   buffs: ActiveBuffs;
   modelId: string;
   accentColor: string;
+  vx: number;
+  vy: number;
+  vz: number;
+  isAirborneKnockback: boolean;
+  isCharging: boolean;
+  hasBanner: boolean;
+  comboIndex: number;
+  formationZ: number;
 }
 
 export type DropType = 'gold' | 'soul' | 'core' | 'rune';
@@ -291,12 +302,13 @@ export type BattleEvent =
   | { kind: 'lightning'; x1: number; y1: number; z1: number; x2: number; y2: number; z2: number; color: string }
   | { kind: 'pillar'; x: number; z: number; color: string; radius: number }
   | { kind: 'shockwave'; x: number; z: number; color: string; radius: number }
+  | { kind: 'rally'; team: Team; orderType: 'charge' | 'shield' }
   | { kind: 'spawn'; unitUid: number; defId: string; team: Team; isMythic: boolean; isElite: boolean }
   | { kind: 'death'; unitUid: number; x: number; z: number; team: Team }
   | { kind: 'drop'; drop: LootDrop }
   | { kind: 'pickup'; dropId: number; type: DropType; value: number; runeName?: string }
   | { kind: 'shake'; intensity: number }
-  | { kind: 'sfx'; sound: 'spawn' | 'hit' | 'crit' | 'blocked' | 'arrow' | 'magic' | 'breath' | 'lightning' | 'merge' | 'mythic' | 'drop' | 'coin' | 'era' | 'horn' | 'boss' | 'heal' | 'upgrade' | 'meteor' | 'victory' | 'defeat' | 'ui' };
+  | { kind: 'sfx'; sound: 'spawn' | 'hit' | 'crit' | 'blocked' | 'arrow' | 'magic' | 'breath' | 'lightning' | 'merge' | 'mythic' | 'drop' | 'coin' | 'era' | 'horn' | 'charge' | 'boss' | 'heal' | 'upgrade' | 'meteor' | 'victory' | 'defeat' | 'ui' };
 
 export interface GlobalRunMods {
   atkPct: number;
@@ -327,6 +339,9 @@ export interface PersistentSave {
   muted: boolean;
   audioMode?: 'full' | 'cues' | 'muted';
   orientationMode?: OrientationMode;
+  battleTheme?: BattleTheme;
+  damageNumbers?: DamageNumberMode;
+  autoOrders?: boolean;
 }
 
 export interface BattleSnapshot {
@@ -361,12 +376,18 @@ export interface BattleSnapshot {
   enemyCount: number;
   allyCap: number;
   enemyCap: number;
+  batchMode: BatchMode;
+  chargeOrderCooldown: number;
+  chargeOrderMaxCooldown: number;
+  chargeOrderActiveTimer: number;
+  shieldWallActiveTimer: number;
   commanderCooldown: number;
   commanderMaxCooldown: number;
   rallyCooldown: number;
   rallyMaxCooldown: number;
   autoSpawn: boolean;
   autoMerge: boolean;
+  autoOrders: boolean;
   speedMult: 1 | 2 | 3;
   loadout: string[]; // active unit IDs in dock
   unlockedMythics: string[];

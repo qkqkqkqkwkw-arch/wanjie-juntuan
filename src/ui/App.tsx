@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BattleEngine } from '../core/battleEngine';
-import { BattleSnapshot, CameraMode, FactionId, OrientationMode, PersistentSave, QualityTier } from '../core/types';
+import { BatchMode, BattleSnapshot, BattleTheme, CameraMode, DamageNumberMode, FactionId, OrientationMode, PersistentSave, QualityTier } from '../core/types';
 import { ALL_TALENTS } from '../data/races';
-import { FUSION_RECIPES } from '../data/fusions';
 import { UNIT_LIST } from '../data/units';
 import { STAGE_MAP } from '../data/stages';
 import { ModelRegistry } from '../render/ModelRegistry';
@@ -62,34 +61,58 @@ function setupQaShowcase(engine: BattleEngine): void {
   engine.era = 5;
   engine.gold = 9999;
   engine.soul = 999;
-  engine.cores = 5;
   engine.units = [];
   engine.drops = [];
   engine.bossAlert = null;
+  engine.chargeOrderActiveTimer = 5.0;
   engine.drainEvents();
 
-  const allyLineup: Array<[string, number, number]> = [
-    ['iron_infantry', -3.8, -2.1],
-    ['paladin', -6.8, 0.2],
-    ['longbow_ranger', -14.8, -2.6],
-    ['archmage', -17.5, 2.2],
-    ['holy_arbiter', -10.8, 1.4],
-    ['war_bull', -8.8, -3.2],
-    ['holy_dragon', -12.2, -3.6],
+  const allyRegiments: Array<[string, number, number]> = [
+    ['iron_infantry', -4.2, -5.2],
+    ['iron_infantry', -4.2, 5.2],
+    ['paladin', -6.8, 0],
+    ['royal_cavalry', -10.8, -10.2],
+    ['royal_cavalry', -10.8, 10.2],
+    ['longbow_ranger', -16.8, -4.5],
+    ['longbow_ranger', -16.8, 4.5],
+    ['archmage', -20.8, 0],
+    ['war_bull', -8.8, -6.4],
+    ['holy_arbiter', -10.2, 2.4],
+    ['holy_dragon', -12.6, -2.0],
   ];
-  const enemyLineup: Array<[string, number, number]> = [
-    ['skeleton_guard', 3.8, -1.8],
-    ['skeleton_archer', 12.2, -2.6],
-    ['necromancer', 16.5, 1.8],
-    ['eternal_lich_king', 9.2, 1.2],
-    ['demon_bull', 14.0, -3.0],
-    ['abyss_dragon', 11.4, -3.6],
+  const enemyRegiments: Array<[string, number, number]> = [
+    ['skeleton_guard', 4.2, -5.2],
+    ['skeleton_guard', 4.2, 5.2],
+    ['berserker_orc', 6.8, 0],
+    ['hell_knight', 10.8, -10.2],
+    ['hell_knight', 10.8, 10.2],
+    ['skeleton_archer', 16.8, -4.5],
+    ['skeleton_archer', 16.8, 4.5],
+    ['demon_bull', 9.2, 6.2],
+    ['abyss_spider', 9.2, -2.5],
+    ['eternal_lich_king', 12.6, 2.0],
+    ['abyss_dragon', 12.8, -2.0],
   ];
-  for (const [id, x, z] of allyLineup) {
-    engine.spawnUnitById(id, 'ally', x, z);
+
+  for (const [id, x, z] of allyRegiments) {
+    const spawned = engine.spawnRegiment(id, 'ally', x, z, false);
+    for (const u of spawned) {
+      if (u.role === 'cavalry') u.isCharging = true;
+      if (Math.abs(u.x) < 8.5) {
+        u.animState = 'attack';
+        u.attackSeq = 1;
+      }
+    }
   }
-  for (const [id, x, z] of enemyLineup) {
-    engine.spawnUnitById(id, 'enemy', x, z);
+  for (const [id, x, z] of enemyRegiments) {
+    const spawned = engine.spawnRegiment(id, 'enemy', x, z, false);
+    for (const u of spawned) {
+      if (u.role === 'cavalry') u.isCharging = true;
+      if (Math.abs(u.x) < 8.5) {
+        u.animState = 'attack';
+        u.attackSeq = 1;
+      }
+    }
   }
   engine.drainEvents();
 }
@@ -131,6 +154,8 @@ export const App: React.FC = () => {
   const toastTimerRef = useRef<number | null>(null);
 
   const orientationMode: OrientationMode = save.orientationMode ?? 'auto';
+  const battleTheme: BattleTheme = save.battleTheme ?? 'epic';
+  const damageNumbers: DamageNumberMode = save.damageNumbers ?? 'minimal';
   const forceRotate = orientationMode === 'landscape' && viewport.w < viewport.h;
 
   useEffect(() => {
@@ -252,6 +277,8 @@ export const App: React.FC = () => {
 
     const battleScene = new BattleScene(host, registryRef.current, audioRef.current, {
       quality: save.quality,
+      battleTheme,
+      damageNumbers,
       onTapGround: (wx, wz) => {
         audioRef.current?.unlock();
         engine.collectDropsNear(wx, wz, 5.2);
@@ -352,6 +379,25 @@ export const App: React.FC = () => {
     sceneRef.current?.applyQuality(q);
   };
 
+  const handleToggleBattleTheme = () => {
+    const next: BattleTheme = battleTheme === 'epic' ? 'scifi' : 'epic';
+    persist((prev) => ({ ...prev, battleTheme: next }));
+    sceneRef.current?.setBattleTheme(next);
+    audioRef.current?.unlock();
+    audioRef.current?.play('ui');
+    showToast(next === 'scifi' ? '战场主题：星穹科幻' : '战场主题：史诗冷兵器');
+  };
+
+  const handleCycleDamageNumbers = () => {
+    const next: DamageNumberMode =
+      damageNumbers === 'minimal' ? 'full' : damageNumbers === 'full' ? 'off' : 'minimal';
+    persist((prev) => ({ ...prev, damageNumbers: next }));
+    sceneRef.current?.setDamageNumberMode(next);
+    audioRef.current?.unlock();
+    audioRef.current?.play('ui');
+    showToast(next === 'off' ? '伤害跳字：关闭' : next === 'minimal' ? '伤害跳字：极简' : '伤害跳字：完整');
+  };
+
   const handleCycleOrientation = () => {
     const next: OrientationMode =
       orientationMode === 'auto' ? 'landscape' : orientationMode === 'landscape' ? 'portrait' : 'auto';
@@ -401,11 +447,13 @@ export const App: React.FC = () => {
           loadingProgress={loadProgress}
           modelsReady={modelsReady}
           orientationMode={orientationMode}
+          battleTheme={battleTheme}
           forceRotate={forceRotate}
           onSelectFaction={(f) => { setSelectedFaction(f); persist((p) => ({ ...p, lastFaction: f })); }}
           onSelectStage={setSelectedStage}
           onBuyTalent={handleBuyTalent}
           onSetQuality={handleSetQuality}
+          onToggleBattleTheme={handleToggleBattleTheme}
           onCycleOrientation={handleCycleOrientation}
           onExportSave={() => saveAdapter.exportCode(save)}
           onImportSave={(code) => {
@@ -452,7 +500,7 @@ export const App: React.FC = () => {
         <TopHud
           snap={snap}
           paused={manualPaused}
-          hasAutoActive={snap.autoSpawn || snap.autoMerge}
+          hasAutoActive={snap.autoSpawn}
           onUpgradeEra={() => {
             const eng = engineRef.current;
             if (!eng) return;
@@ -481,12 +529,12 @@ export const App: React.FC = () => {
           onToggleQuickAuto={() => {
             const eng = engineRef.current;
             if (!eng) return;
-            const next = !(eng.autoSpawn || eng.autoMerge);
+            const next = !eng.autoSpawn;
             eng.autoSpawn = next;
-            eng.autoMerge = next;
+            eng.autoOrders = next;
             audioRef.current?.unlock();
             audioRef.current?.play('ui');
-            showToast(next ? '🤖 已开启智能托管（升本+攒钱出高阶+合体）' : '已关闭全自动托管');
+            showToast(next ? '🤖 已开启智能托管（升纪元+批量出兵+自动号令）' : '已关闭全自动托管');
             refreshSnap();
           }}
           onOpenGuide={() => {
@@ -507,6 +555,7 @@ export const App: React.FC = () => {
         {snap && (
           <FloatingOverlay
             snap={snap}
+            battleTheme={battleTheme}
             floaters={floaters}
             actionToast={actionToast}
             showResetPan={showResetPan}
@@ -517,14 +566,15 @@ export const App: React.FC = () => {
               sceneRef.current?.setCameraMode(next);
               audioRef.current?.unlock();
               audioRef.current?.play('ui');
-              showToast(next === 'overview' ? '视角：广角' : next === 'follow' ? '视角：前线' : '视角：特写');
+              showToast(next === 'overview' ? '视角：45°全景' : next === 'follow' ? '视角：冲锋近景' : '视角：高空俯瞰');
             }}
             onResetPan={() => {
               sceneRef.current?.resetPan();
               setShowResetPan(false);
             }}
-            onMeteor={() => { audioRef.current?.unlock(); engineRef.current?.castMeteorStrike(); refreshSnap(); }}
+            onChargeOrder={() => { audioRef.current?.unlock(); engineRef.current?.castChargeOrder(); refreshSnap(); }}
             onRally={() => { audioRef.current?.unlock(); engineRef.current?.castHolyRally(); refreshSnap(); }}
+            onMeteor={() => { audioRef.current?.unlock(); engineRef.current?.castMeteorStrike(); refreshSnap(); }}
             onCollectAll={() => { audioRef.current?.unlock(); engineRef.current?.collectAllDrops(); refreshSnap(); }}
           />
         )}
@@ -534,6 +584,12 @@ export const App: React.FC = () => {
         <CommandDock
           snap={snap}
           portraits={portraits}
+          onSetBatchMode={(mode: BatchMode) => {
+            engineRef.current?.setBatchMode(mode);
+            audioRef.current?.unlock();
+            audioRef.current?.play('ui');
+            refreshSnap();
+          }}
           onSummon={(id) => {
             audioRef.current?.unlock();
             if (engineRef.current?.summonUnit(id)) trackCodex([id]);
@@ -544,16 +600,7 @@ export const App: React.FC = () => {
             audioRef.current?.play('blocked');
             showToast(reason);
           }}
-          onMerge={(id) => { audioRef.current?.unlock(); engineRef.current?.mergeEliteUnit(id); refreshSnap(); }}
           onUpgrade={(id) => { engineRef.current?.upgradeUnitStar(id); refreshSnap(); }}
-          onFuse={(rid) => {
-            audioRef.current?.unlock();
-            if (engineRef.current?.triggerFusion(rid)) {
-              const rec = FUSION_RECIPES.find((r) => r.id === rid);
-              if (rec) trackCodex([rec.resultUnitId]);
-            }
-            refreshSnap();
-          }}
           onInspect={(id) => setInspectId(id)}
           onSwapLoadout={(idx, uid) => { engineRef.current?.setLoadoutSlot(idx, uid); refreshSnap(); }}
         />
@@ -613,6 +660,8 @@ export const App: React.FC = () => {
           snap={snap}
           cameraMode={cameraMode}
           quality={save.quality}
+          battleTheme={battleTheme}
+          damageNumbers={damageNumbers}
           orientationMode={orientationMode}
           audioMode={currentAudioMode}
           onClose={() => setShowBattleMenu(false)}
@@ -622,9 +671,11 @@ export const App: React.FC = () => {
               refreshSnap();
             }
           }}
-          onToggleAutoMerge={() => {
+          onToggleAutoOrders={() => {
             if (engineRef.current) {
-              engineRef.current.autoMerge = !engineRef.current.autoMerge;
+              const next = !engineRef.current.autoOrders;
+              engineRef.current.autoOrders = next;
+              persist((p) => ({ ...p, autoOrders: next }));
               refreshSnap();
             }
           }}
@@ -637,6 +688,8 @@ export const App: React.FC = () => {
             setShowResetPan(false);
           }}
           onCycleQuality={() => handleSetQuality(save.quality === 'low' ? 'medium' : save.quality === 'medium' ? 'high' : 'low')}
+          onToggleBattleTheme={handleToggleBattleTheme}
+          onCycleDamageNumbers={handleCycleDamageNumbers}
           onCycleOrientation={handleCycleOrientation}
           onCycleAudioMode={handleCycleAudioMode}
           onFullscreenLandscape={() => {
