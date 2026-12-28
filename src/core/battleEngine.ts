@@ -31,14 +31,14 @@ import { ELITE_ATK_MULT, ELITE_HP_MULT, ELITE_MERGE_COUNT, ELITE_SCALE_MULT, FUS
 import { rollRune } from '../data/runes';
 import { STAGE_MAP } from '../data/stages';
 
-export const ALLY_CASTLE_X = -32;
-export const ENEMY_CASTLE_X = 32;
+export const ALLY_CASTLE_X = -48;
+export const ENEMY_CASTLE_X = 48;
 export const BATTLEFIELD_HALF_Z = 5.4;
 export const ALLY_UNIT_CAP = 120;
 export const ENEMY_UNIT_CAP = 120;
-export const ERA_TIME_STEP = 45; // seconds per natural era progression
-const ERA_XP_THRESHOLDS = [0, 16, 40, 75, 120, 99999];
-export const ERA_GOLD_COSTS = [0, 120, 240, 400, 620, 99999];
+export const ERA_TIME_STEP = 32; // seconds per natural era progression
+const ERA_XP_THRESHOLDS = [0, 12, 28, 52, 85, 99999];
+export const ERA_GOLD_COSTS = [0, 90, 180, 300, 460, 99999];
 
 export interface BattleEngineOptions {
   stageId: number;
@@ -59,7 +59,7 @@ export class BattleEngine {
   public era = 1;
   public eraTimeTimer = 0;
   public xp = 0;
-  public gold = 140;
+  public gold = 150;
   public soul = 0;
   public cores = 0;
   public kills = 0;
@@ -67,11 +67,12 @@ export class BattleEngine {
   public earnedEssence = 0;
   public totalFusionsThisRun = 0;
   public totalMergesThisRun = 0;
+  public endlessRound = 0;
 
-  public allyCastleHp = 2600;
-  public allyCastleMaxHp = 2600;
-  public enemyCastleHp = 2200;
-  public enemyCastleMaxHp = 2200;
+  public allyCastleHp = 5500;
+  public allyCastleMaxHp = 5500;
+  public enemyCastleHp = 5200;
+  public enemyCastleMaxHp = 5200;
 
   public commanderCooldown = 0;
   public readonly commanderMaxCooldown = 26;
@@ -89,10 +90,11 @@ export class BattleEngine {
   private passiveGoldTimer = 0;
   private autoSpawnTimer = 0;
   private allyTurretCd = 0.8;
-  private enemyTurretCd = 1.2;
+  private enemyTurretCd = 1.1;
   private streakTimer = 0;
   private streakBanner: string | null = null;
   private hitMilestones = new Set<number>();
+  private enemyGarrisonThresholds = new Set<number>();
   private uidCounter = 1;
   private dropCounter = 1;
   private rng: () => number;
@@ -177,7 +179,7 @@ export class BattleEngine {
       startGoldBonus += 120;
     }
 
-    this.allyCastleMaxHp = Math.round(2600 * castleHpMult);
+    this.allyCastleMaxHp = Math.round(5500 * castleHpMult);
     this.allyCastleHp = this.allyCastleMaxHp;
     this.enemyCastleMaxHp = this.stage.enemyCastleHp;
     this.enemyCastleHp = this.stage.enemyCastleHp;
@@ -195,9 +197,9 @@ export class BattleEngine {
     this.runeInventory.push(rollRune('rare', this.rng));
 
     // Start with a lively skirmish vanguard so battlefield feels immediately alive
-    this.spawnSquad(this.loadout[0], 'ally', -12, false);
-    this.spawnUnitById(this.stage.enemyFaction === 'beast' ? 'berserker_orc' : this.stage.enemyFaction === 'human' ? 'iron_infantry' : 'skeleton_guard', 'enemy', 11, (this.rng() - 0.5) * 5, false);
-    this.spawnUnitById(this.stage.enemyFaction === 'beast' ? 'berserker_orc' : this.stage.enemyFaction === 'human' ? 'iron_infantry' : 'skeleton_guard', 'enemy', 13.5, (this.rng() - 0.5) * 5, false);
+    this.spawnSquad(this.loadout[0], 'ally', -16, false);
+    this.spawnUnitById(this.stage.enemyFaction === 'beast' ? 'berserker_orc' : this.stage.enemyFaction === 'human' ? 'iron_infantry' : 'skeleton_guard', 'enemy', 15, (this.rng() - 0.5) * 5, false);
+    this.spawnUnitById(this.stage.enemyFaction === 'beast' ? 'berserker_orc' : this.stage.enemyFaction === 'human' ? 'iron_infantry' : 'skeleton_guard', 'enemy', 18, (this.rng() - 0.5) * 5, false);
 
     this.events.push({ kind: 'sfx', sound: 'horn' });
   }
@@ -508,7 +510,6 @@ export class BattleEngine {
     const def = UNIT_MAP[defId];
     if (!def) return false;
     const star = this.unitLevels[defId] ?? 1;
-    if (star >= 10) return false;
     const cost = calcUpgradeCost(def, star);
     if (this.gold < cost.gold || this.soul < cost.soul) return false;
     this.gold -= cost.gold;
@@ -750,12 +751,12 @@ export class BattleEngine {
       this.advanceEra(true);
     }
 
-    // Passive economy drip so player never soft-locks
+    // Passive economy drip so player never soft-locks and can reach T2-T5 comfortably
     this.passiveGoldTimer += dt;
     if (this.passiveGoldTimer >= 1.0) {
       this.passiveGoldTimer -= 1.0;
-      const dripGold = Math.round((8 + this.era * 3) * (1 + this.mods.goldGainPct));
-      const dripSoul = this.era >= 2 ? 1 : 0;
+      const dripGold = Math.round((10 + this.era * 4) * (1 + this.mods.goldGainPct));
+      const dripSoul = this.era >= 3 ? 2 : 1;
       this.gold += dripGold;
       this.soul += dripSoul;
     }
@@ -784,21 +785,9 @@ export class BattleEngine {
       }
     }
 
-    // Auto-spawn toggle
+    // Smart High-Tier Auto-Play Commander AI
     if (this.autoSpawn) {
-      this.autoSpawnTimer += dt;
-      if (this.autoSpawnTimer >= 0.65) {
-        this.autoSpawnTimer = 0;
-        const unlocked = this.loadout.filter((id) => this.isUnitUnlocked(id) && (this.unitCooldowns[id] ?? 0) <= 0);
-        // Prefer highest affordable tier
-        const affordable = unlocked
-          .map((id) => UNIT_MAP[id])
-          .filter((d) => d && this.gold >= d.costGold && this.soul >= d.costSoul)
-          .sort((a, b) => b.tier - a.tier || b.costGold - a.costGold);
-        if (affordable.length > 0) {
-          this.summonUnit(affordable[0].id);
-        }
-      }
+      this.runAutoCommander(dt);
     }
 
     // Enemy wave spawning
@@ -813,6 +802,9 @@ export class BattleEngine {
     // Defensive castle turrets protect against early rushers
     this.updateCastleTurrets(dt);
 
+    // Enemy garrison emergency counter-attack at 75% / 45% / 20% HP
+    this.checkEnemyGarrison();
+
     // Update loot drops
     for (const drop of this.drops) {
       if (drop.collected) continue;
@@ -825,20 +817,24 @@ export class BattleEngine {
           drop.vy = 0;
         }
       }
-      // Auto-collect after 9 seconds so mobile players never lose loot
-      if (drop.age >= 9.0) {
+      // Auto-collect after 9 seconds (or 1.5s in auto-play) so players never lose loot
+      if (drop.age >= (this.autoSpawn ? 1.5 : 9.0)) {
         this.collectDrop(drop);
       }
     }
     this.drops = this.drops.filter((d) => !d.collected);
 
-    // Check victory/defeat
+    // Check victory/defeat or Endless citadel reconstruction loop
     if (this.enemyCastleHp <= 0) {
-      this.enemyCastleHp = 0;
-      this.status = 'victory';
-      this.earnedEssence += this.stage.rewardEssence;
-      this.score += 1000;
-      this.events.push({ kind: 'sfx', sound: 'victory' });
+      if (this.stage.isEndless) {
+        this.handleEndlessCitadelBreak();
+      } else {
+        this.enemyCastleHp = 0;
+        this.status = 'victory';
+        this.earnedEssence += this.stage.rewardEssence;
+        this.score += 1000;
+        this.events.push({ kind: 'sfx', sound: 'victory' });
+      }
     } else if (this.allyCastleHp <= 0) {
       this.allyCastleHp = 0;
       this.status = this.stage.isEndless ? 'victory' : 'defeat';
@@ -846,11 +842,195 @@ export class BattleEngine {
     }
   }
 
+  private runAutoCommander(dt: number): void {
+    // 1. Never block auto-play on pending era choice card
+    if (this.pendingEraChoices.length > 0) {
+      const rarityScore: Record<string, number> = { legendary: 4, epic: 3, rare: 2, common: 1 };
+      const best = [...this.pendingEraChoices].sort(
+        (a, b) => (rarityScore[b.rarity] ?? 0) - (rarityScore[a.rarity] ?? 0),
+      )[0];
+      if (best) {
+        this.pickEraChoice(best.id);
+        this.events.push({
+          kind: 'text',
+          x: ALLY_CASTLE_X + 4,
+          y: 5.2,
+          z: 0,
+          text: `托管升T${this.era} · 已选【${best.name}】`,
+          color: '#7dd3fc',
+        });
+      }
+    }
+
+    this.autoSpawnTimer += dt;
+    if (this.autoSpawnTimer < 0.55) return;
+    this.autoSpawnTimer = 0;
+
+    // 2. Assess frontline danger
+    let allyAlive = 0;
+    let frontEnemyX = Infinity;
+    const aliveCountByDef: Record<string, number> = {};
+    for (const u of this.units) {
+      if (u.dead) continue;
+      if (u.team === 'ally') {
+        allyAlive += 1;
+        aliveCountByDef[u.defId] = (aliveCountByDef[u.defId] ?? 0) + 1;
+      } else if (u.x < frontEnemyX) {
+        frontEnemyX = u.x;
+      }
+    }
+    const underThreat = allyAlive < 5 || frontEnemyX < ALLY_CASTLE_X + 20;
+
+    // 3. Auto era upgrade (free XP immediately, or save up when safe so T4/T5 dragons & mechs unlock!)
+    const xpNeeded = ERA_XP_THRESHOLDS[this.era] ?? 99999;
+    const eraGoldCost = ERA_GOLD_COSTS[this.era] ?? 99999;
+    if (this.era < 5 && (this.xp >= xpNeeded || (!underThreat && this.gold >= eraGoldCost))) {
+      if (this.triggerEraUpgrade() && this.pendingEraChoices.length > 0) {
+        const rarityScore: Record<string, number> = { legendary: 4, epic: 3, rare: 2, common: 1 };
+        const best = [...this.pendingEraChoices].sort(
+          (a, b) => (rarityScore[b.rarity] ?? 0) - (rarityScore[a.rarity] ?? 0),
+        )[0];
+        if (best) {
+          this.pickEraChoice(best.id);
+          this.events.push({
+            kind: 'text',
+            x: ALLY_CASTLE_X + 4,
+            y: 5.2,
+            z: 0,
+            text: `托管升T${this.era} · 已选【${best.name}】`,
+            color: '#7dd3fc',
+          });
+        }
+      }
+      return;
+    }
+
+    // Save gold patiently to reach T4/T5 when army holds the line safely
+    if (!underThreat && this.era < 5 && allyAlive >= 6 && this.gold >= Math.floor(eraGoldCost * 0.35)) {
+      return;
+    }
+
+    // 4. Auto mythic fusion whenever ready
+    for (const r of FUSION_RECIPES) {
+      if (this.triggerFusion(r.id)) return;
+    }
+
+    // 5. Smart save-and-summon: save for highest unlocked tier (including unlocked mythics) when safe
+    const candidateIds = Array.from(new Set([...this.loadout, ...this.unlockedMythics]));
+    const unlockedReady = candidateIds
+      .filter((id) => this.isUnitUnlocked(id) && (this.unitCooldowns[id] ?? 0) <= 0)
+      .map((id) => UNIT_MAP[id])
+      .filter((d): d is UnitDefinition => Boolean(d) && this.soul >= d.costSoul);
+
+    if (unlockedReady.length > 0) {
+      unlockedReady.sort(
+        (a, b) =>
+          Number(Boolean(b.isMythic)) - Number(Boolean(a.isMythic)) ||
+          b.tier - a.tier ||
+          (aliveCountByDef[a.id] ?? 0) - (aliveCountByDef[b.id] ?? 0) ||
+          b.costGold - a.costGold,
+      );
+      const topGoal = unlockedReady[0];
+      if (this.gold >= topGoal.costGold) {
+        this.summonUnit(topGoal.id);
+        return;
+      }
+      // Save gold patiently for high-tier powerhouses when line is stable
+      if (topGoal.tier >= 2 && !underThreat) {
+        // Still allow auto star upgrade if sitting on large surplus (not waiting long)
+        if (this.gold >= 480 && allyAlive >= 8) {
+          this.tryAutoUpgradeTopUnit();
+        }
+        return;
+      }
+      // Emergency defense when line is threatened
+      const cheapAffordable = [...unlockedReady]
+        .filter((d) => this.gold >= d.costGold)
+        .sort((a, b) => b.tier - a.tier || a.costGold - b.costGold);
+      if (cheapAffordable.length > 0) {
+        this.summonUnit(cheapAffordable[0].id);
+        return;
+      }
+    }
+
+    // 6. Auto upgrade top-tier unit star when rich and army is strong
+    if (this.gold >= 480 && allyAlive >= 8) {
+      this.tryAutoUpgradeTopUnit();
+    }
+  }
+
+  private tryAutoUpgradeTopUnit(): void {
+    const candidates = Array.from(new Set([...this.loadout, ...this.unlockedMythics]))
+      .filter((id) => this.isUnitUnlocked(id))
+      .map((id) => UNIT_MAP[id])
+      .filter((d): d is UnitDefinition => Boolean(d))
+      .sort((a, b) => Number(Boolean(b.isMythic)) - Number(Boolean(a.isMythic)) || b.tier - a.tier);
+    for (const def of candidates) {
+      if (this.upgradeUnitStar(def.id)) break;
+    }
+  }
+
+  private checkEnemyGarrison(): void {
+    if (this.enemyCastleHp <= 100 || this.enemyCastleMaxHp <= 0) return;
+    const ratio = this.enemyCastleHp / this.enemyCastleMaxHp;
+    const thresholds: Array<[number, number]> = [
+      [0.75, 75],
+      [0.45, 45],
+      [0.20, 20],
+    ];
+    for (const [frac, key] of thresholds) {
+      if (ratio <= frac && !this.enemyGarrisonThresholds.has(key)) {
+        this.enemyGarrisonThresholds.add(key);
+        const pool =
+          this.stage.enemyFaction === 'human'
+            ? ['paladin', 'iron_infantry', 'longbow_ranger']
+            : this.stage.enemyFaction === 'beast'
+              ? ['demon_bull', 'war_bull', 'wolf_rider']
+              : ['hell_knight', 'skeleton_guard', 'skeleton_archer', 'necromancer'];
+        const count = key === 20 ? 4 : 3;
+        const scale = 1 + this.endlessRound * 0.25;
+        for (let i = 0; i < count; i++) {
+          const uid = pool[i % pool.length];
+          this.spawnUnitById(uid, 'enemy', ENEMY_CASTLE_X - 3.2 - i * 0.7, (this.rng() - 0.5) * 7.2, false, i === 0 && key === 20, scale);
+        }
+        this.bossAlert = '⚠ 敌堡紧急守军出击！';
+        this.bossAlertTimer = 3.2;
+        this.events.push({ kind: 'shockwave', x: ENEMY_CASTLE_X - 2.2, z: 0, color: '#f43f5e', radius: 4.5 });
+        this.events.push({ kind: 'sfx', sound: 'boss' });
+        break;
+      }
+    }
+  }
+
+  private handleEndlessCitadelBreak(): void {
+    this.endlessRound += 1;
+    this.enemyGarrisonThresholds.clear();
+    this.enemyCastleMaxHp = Math.round(this.stage.enemyCastleHp * (1 + this.endlessRound * 0.65));
+    this.enemyCastleHp = this.enemyCastleMaxHp;
+    const rewardGold = 280 + this.endlessRound * 120;
+    const rewardSoul = 24 + this.endlessRound * 10;
+    this.gold += rewardGold;
+    this.soul += rewardSoul;
+    this.cores += 1;
+    this.earnedEssence += 35;
+    this.score += 1500;
+    this.allyCastleHp = Math.min(this.allyCastleMaxHp, Math.round(this.allyCastleHp + this.allyCastleMaxHp * 0.25));
+    this.runeInventory.push(rollRune(this.endlessRound % 2 === 0 ? 'legendary' : 'epic', this.rng));
+
+    this.bossAlert = `🏆 攻破第 ${this.endlessRound} 座深渊主堡！敌堡重构强化 · 赏金翻倍！`;
+    this.bossAlertTimer = 4.6;
+    this.events.push({ kind: 'pillar', x: ENEMY_CASTLE_X - 1, z: 0, color: '#fde047', radius: 6.0 });
+    this.events.push({ kind: 'shockwave', x: ENEMY_CASTLE_X - 1, z: 0, color: '#38bdf8', radius: 10.0 });
+    this.events.push({ kind: 'shake', intensity: 0.9 });
+    this.events.push({ kind: 'sfx', sound: 'victory' });
+    this.events.push({ kind: 'text', x: ENEMY_CASTLE_X - 4, y: 4.6, z: 0, text: `+${rewardGold}金 +${rewardSoul}魂 +1融合核`, color: '#fde047' });
+  }
+
   private updateCastleTurrets(dt: number): void {
     this.allyTurretCd -= dt;
     if (this.allyTurretCd <= 0) {
       let target: UnitInstance | null = null;
-      let minDist = 14;
+      let minDist = 16;
       for (const u of this.units) {
         if (u.dead || u.team !== 'enemy') continue;
         const d = Math.abs(u.x - ALLY_CASTLE_X);
@@ -860,25 +1040,25 @@ export class BattleEngine {
         }
       }
       if (target) {
-        this.allyTurretCd = 1.7;
+        this.allyTurretCd = 1.25;
         this.events.push({
           kind: 'projectile',
-          x1: ALLY_CASTLE_X - 2.2, y1: 5.4, z1: 0,
+          x1: ALLY_CASTLE_X - 2.4, y1: 5.8, z1: 0,
           x2: target.x, y2: target.y + 1.0, z2: target.z,
           color: '#38bdf8',
-          speed: 24,
-          arc: 0.9,
+          speed: 28,
+          arc: 0.7,
           kindTag: 'magic',
         });
         this.events.push({ kind: 'sfx', sound: 'arrow' });
-        this.applyRawDamageToUnit(target, 26 + this.era * 18, 'physical', false, null);
+        this.applyRawDamageToUnit(target, 36 + this.era * 22, 'physical', false, null);
       }
     }
 
     this.enemyTurretCd -= dt;
     if (this.enemyTurretCd <= 0) {
       let target: UnitInstance | null = null;
-      let minDist = 14;
+      let minDist = 16;
       for (const u of this.units) {
         if (u.dead || u.team !== 'ally') continue;
         const d = Math.abs(u.x - ENEMY_CASTLE_X);
@@ -888,17 +1068,17 @@ export class BattleEngine {
         }
       }
       if (target) {
-        this.enemyTurretCd = 1.7;
+        this.enemyTurretCd = 1.25;
         this.events.push({
           kind: 'projectile',
-          x1: ENEMY_CASTLE_X + 2.0, y1: 5.6, z1: 0,
+          x1: ENEMY_CASTLE_X + 2.2, y1: 6.0, z1: 0,
           x2: target.x, y2: target.y + 1.0, z2: target.z,
-          color: '#fb923c',
-          speed: 24,
-          arc: 0.9,
+          color: '#f43f5e',
+          speed: 28,
+          arc: 0.7,
           kindTag: 'magic',
         });
-        this.applyRawDamageToUnit(target, 18 + this.stage.id * 9, 'magic', false, null);
+        this.applyRawDamageToUnit(target, 28 + this.stage.id * 14 + this.endlessRound * 10, 'magic', false, null);
       }
     }
   }
@@ -1096,8 +1276,8 @@ export class BattleEngine {
       const dx = goalX - u.x;
       const dz = goalZ - u.z;
       const dist = Math.hypot(dx, dz) || 1;
-      u.x += (dx / dist) * moveSpeed * dt;
-      u.z += (dz / dist) * moveSpeed * dt * 0.65;
+      u.x += (dx / dist) * moveSpeed * dt * 0.78;
+      u.z += (dz / dist) * moveSpeed * dt * 0.56;
       u.z = Math.max(-BATTLEFIELD_HALF_Z, Math.min(BATTLEFIELD_HALF_Z, u.z));
       u.x = Math.max(ALLY_CASTLE_X + 1.2, Math.min(ENEMY_CASTLE_X - 1.2, u.x));
       u.facing = dx >= 0 ? 1 : -1;
@@ -1158,8 +1338,8 @@ export class BattleEngine {
       rawAttack: u.attack,
       damageType: u.damageType,
       targetArmorType: 'building',
-      targetArmor: 20,
-      targetMagicRes: 20,
+      targetArmor: 42,
+      targetMagicRes: 42,
       attackerTraits: u.traits,
       isCrit,
       critMult: u.critMult,
@@ -1514,6 +1694,7 @@ export class BattleEngine {
       stageId: this.stage.id,
       stageName: this.stage.name,
       isEndless: Boolean(this.stage.isEndless),
+      endlessRound: this.endlessRound,
       faction: this.faction,
       timeSec: this.timeSec,
       era: this.era,

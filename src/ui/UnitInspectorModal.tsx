@@ -8,6 +8,7 @@ import { RUNE_RARITY_META } from '../data/runes';
 interface UnitInspectorModalProps {
   defId: string | null;
   snap: BattleSnapshot;
+  portrait?: string;
   onClose: () => void;
   onUpgrade: (defId: string) => void;
   onEquipRune: (defId: string, runeId: string) => void;
@@ -17,6 +18,7 @@ interface UnitInspectorModalProps {
 export const UnitInspectorModal: React.FC<UnitInspectorModalProps> = ({
   defId,
   snap,
+  portrait,
   onClose,
   onUpgrade,
   onEquipRune,
@@ -29,18 +31,27 @@ export const UnitInspectorModal: React.FC<UnitInspectorModalProps> = ({
   const runes = snap.unitRunes[defId] ?? [];
   const eff = computeEffectiveUnitStats(def, star, runes, snap.mods);
   const cost = calcUpgradeCost(def, star);
-  const canUpgrade = star < 10 && snap.gold >= cost.gold && snap.soul >= cost.soul;
+  const canUpgrade = snap.gold >= cost.gold && snap.soul >= cost.soul;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="row-card-head">
-          <div>
-            <strong style={{ fontSize: 16, color: def.accentColor }}>
-              {def.iconEmoji} {def.name} ★{star}
-            </strong>
-            <div style={{ fontSize: 11, color: '#94a3b8' }}>
-              T{def.tier} · {DAMAGE_TYPE_LABELS[def.damageType]}伤 · {ARMOR_TYPE_LABELS[def.armorType]} · 每次召唤 {eff.squadCount} 名 · CD {def.cooldown}s
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="inspector-portrait-box">
+              {portrait ? (
+                <img src={portrait} alt={def.name} className="unit-portrait" />
+              ) : (
+                <span style={{ fontSize: 28 }}>{def.iconEmoji}</span>
+              )}
+            </div>
+            <div>
+              <strong style={{ fontSize: 16, color: def.accentColor }}>
+                {def.name} ★{star}
+              </strong>
+              <div style={{ fontSize: 11, color: '#cbd5e1' }}>
+                T{def.tier} · {DAMAGE_TYPE_LABELS[def.damageType]}伤 · {ARMOR_TYPE_LABELS[def.armorType]} · 每次召唤 {eff.squadCount} 名 · CD {def.cooldown}s
+              </div>
             </div>
           </div>
           <button className="btn-ghost" onClick={onClose}>关闭</button>
@@ -61,7 +72,7 @@ export const UnitInspectorModal: React.FC<UnitInspectorModalProps> = ({
         </div>
 
         <button className="btn-gold" disabled={!canUpgrade} onClick={() => onUpgrade(defId)}>
-          {star >= 10 ? '已达最高 ★10' : `升星强化 → ★${star + 1}（🪙${cost.gold} 💎${cost.soul}）`}
+          {`无限升星强化 → ★${star + 1}（🪙${cost.gold} 💎${cost.soul}）`}
         </button>
 
         <div className="section-label">语义词条与真实公式（{eff.traits.length}）</div>

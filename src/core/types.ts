@@ -6,6 +6,7 @@ export type UnitRole = 'tank' | 'melee' | 'ranged' | 'cavalry' | 'mage' | 'air' 
 export type RuneRarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type QualityTier = 'low' | 'medium' | 'high';
 export type CameraMode = 'follow' | 'overview' | 'hero';
+export type OrientationMode = 'auto' | 'landscape' | 'portrait';
 
 export type TraitId =
   | 'iron_wall'
@@ -325,6 +326,7 @@ export interface PersistentSave {
   quality: QualityTier;
   muted: boolean;
   audioMode?: 'full' | 'cues' | 'muted';
+  orientationMode?: OrientationMode;
 }
 
 export interface BattleSnapshot {
@@ -332,6 +334,7 @@ export interface BattleSnapshot {
   stageId: number;
   stageName: string;
   isEndless: boolean;
+  endlessRound: number;
   faction: FactionId;
   timeSec: number;
   era: number; // 1..5

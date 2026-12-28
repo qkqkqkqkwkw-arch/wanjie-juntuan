@@ -4,7 +4,7 @@ const STORAGE_KEY = 'wanjie_juntuan_save_v1';
 
 export function createDefaultSave(): PersistentSave {
   return {
-    version: 1,
+    version: 3,
     essence: 120, // generous starter essence so players can test talents right away
     talentRanks: {},
     bestStage: 1,
@@ -14,9 +14,10 @@ export function createDefaultSave(): PersistentSave {
     totalFusions: 0,
     unlockedCodex: [],
     lastFaction: 'mixed',
-    quality: 'medium',
+    quality: 'high',
     muted: false,
     audioMode: 'full',
+    orientationMode: 'auto',
   };
 }
 
@@ -39,7 +40,14 @@ export class LocalStorageSaveAdapter implements SaveAdapter {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createDefaultSave();
       const parsed = JSON.parse(raw) as Partial<PersistentSave>;
-      return { ...createDefaultSave(), ...parsed };
+      const merged: PersistentSave = { ...createDefaultSave(), ...parsed };
+      if ((parsed.version ?? 1) < 3) {
+        merged.version = 3;
+        merged.quality = 'high';
+        if (!merged.orientationMode) merged.orientationMode = 'auto';
+        this.save(merged);
+      }
+      return merged;
     } catch {
       return createDefaultSave();
     }

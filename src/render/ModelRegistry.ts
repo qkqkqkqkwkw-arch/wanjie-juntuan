@@ -148,7 +148,7 @@ export class ModelRegistry {
           ? entry.rawHeight
           : (box.isEmpty() ? (entry.rawHeight || 1) : Math.max(0.05, box.max.y - box.min.y));
         const minY = useManifestBounds
-          ? (id === 'ranger' ? Math.max(-0.04, entry.groundMinY) : entry.groundMinY)
+          ? entry.groundMinY
           : (box.isEmpty() ? 0 : box.min.y);
         const normScale = entry.targetHeight / rawH;
         const cached: CachedGltf = {
@@ -240,11 +240,12 @@ export class ModelRegistry {
           const clonedList = origList.map((m) => {
             const cm = m.clone() as THREE.MeshStandardMaterial;
             if (cm.isMeshStandardMaterial) {
-              cm.roughness = Math.min(0.85, cm.roughness ?? 0.55);
+              cm.roughness = Math.max(0.24, Math.min(0.82, cm.roughness ?? 0.45));
+              cm.envMapIntensity = 0.65;
               if (cm.name.toLowerCase().includes('lavacore')) {
-                cm.color.setHex(0xff3b00);
-                cm.emissive.setHex(0xff2200);
-                cm.emissiveIntensity = 1.25;
+                cm.color.setHex(0xff4a10);
+                cm.emissive.setHex(0xff2c08);
+                cm.emissiveIntensity = 3.2;
               }
               materials.push(cm);
             }

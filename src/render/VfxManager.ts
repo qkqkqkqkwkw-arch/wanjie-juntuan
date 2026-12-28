@@ -32,20 +32,26 @@ export class VfxManager {
   private effects: TimedMesh[] = [];
   private drops = new Map<number, DropVisual>();
 
-  private sphereGeo = new THREE.SphereGeometry(0.24, 8, 8);
+  private sphereGeo = new THREE.SphereGeometry(0.24, 10, 10);
   private sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
-  private arrowGeo = new THREE.ConeGeometry(0.11, 0.92, 5);
-  private ringGeo = new THREE.RingGeometry(0.65, 1.0, 24);
-  private pillarGeo = new THREE.CylinderGeometry(0.45, 1.1, 14, 16, 1, true);
-  private slashGeo = new THREE.RingGeometry(0.55, 1.08, 16, 1, -Math.PI * 0.45, Math.PI * 0.9);
+  private arrowGeo = new THREE.CylinderGeometry(0.055, 0.09, 1.35, 6);
+  private arrowTipGeo = new THREE.ConeGeometry(0.13, 0.42, 6);
+  private ringGeo = new THREE.RingGeometry(0.65, 1.0, 28);
+  private pillarGeo = new THREE.CylinderGeometry(0.45, 1.15, 16, 16, 1, true);
+  private slashGeo = new THREE.RingGeometry(0.55, 1.08, 18, 1, -Math.PI * 0.45, Math.PI * 0.9);
   private breathGeo = new THREE.ConeGeometry(1.5, 1.0, 12, 1, true);
 
   constructor(scene: THREE.Scene, registry: ModelRegistry) {
     this.scene = scene;
     this.registry = registry;
     this.arrowGeo.rotateZ(-Math.PI / 2);
+    this.arrowTipGeo.rotateZ(-Math.PI / 2);
     this.ringGeo.rotateX(-Math.PI / 2);
     this.breathGeo.rotateZ(Math.PI / 2);
+  }
+
+  private hdrColor(hex: string, mult = 1.55): THREE.Color {
+    return new THREE.Color(hex).multiplyScalar(mult);
   }
 
   public spawnSparks(x: number, y: number, z: number, color: string, count = 6): void {
@@ -203,13 +209,23 @@ export class VfxManager {
     switch (ev.kind) {
       case 'projectile': {
         const isArrow = ev.kindTag === 'arrow';
-        const mat = new THREE.MeshBasicMaterial({ color: ev.color });
-        const mesh = new THREE.Mesh(isArrow ? this.arrowGeo : this.sphereGeo, mat);
+        const col = this.hdrColor(ev.color, 1.55);
+        const mat = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
+        let mesh: THREE.Object3D;
+        if (isArrow) {
+          const arrowMesh = new THREE.Mesh(this.arrowGeo, mat);
+          const tip = new THREE.Mesh(this.arrowTipGeo, new THREE.MeshBasicMaterial({ color: this.hdrColor('#ffffff', 1.7), toneMapped: false }));
+          tip.position.x = 0.72;
+          arrowMesh.add(tip);
+          mesh = arrowMesh;
+        } else {
+          mesh = new THREE.Mesh(this.sphereGeo, mat);
+        }
         mesh.position.set(ev.x1, ev.y1, ev.z1);
         this.scene.add(mesh);
         const dist = Math.hypot(ev.x2 - ev.x1, ev.y2 - ev.y1, ev.z2 - ev.z1);
         this.projectiles.push({
-          mesh,
+          mesh: mesh as THREE.Mesh,
           x1: ev.x1, y1: ev.y1, z1: ev.z1,
           x2: ev.x2, y2: ev.y2, z2: ev.z2,
           arc: ev.arc,
@@ -220,16 +236,17 @@ export class VfxManager {
         break;
       }
       case 'slash': {
-        const baseScale = 1.18 * Math.min(2.0, ev.scale);
+        const baseScale = 1.24 * Math.min(2.0, ev.scale);
         const rotZ = (Math.random() - 0.5) * 0.7;
         const rotY = ev.facing > 0 ? 0 : Math.PI;
         const mat = new THREE.MeshBasicMaterial({
-          color: ev.color,
+          color: this.hdrColor(ev.color, 1.6),
           transparent: true,
           opacity: 0.92,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
+          toneMapped: false,
         });
         const mesh = new THREE.Mesh(this.slashGeo, mat);
         mesh.position.set(ev.x, ev.y, ev.z);
@@ -243,17 +260,18 @@ export class VfxManager {
           dur: 0.24,
           update: (p) => {
             mat.opacity = (1 - p) * 0.92;
-            mesh.scale.setScalar(baseScale * (1 + p * 0.62));
+            mesh.scale.setScalar(baseScale * (1 + p * 0.65));
           },
         });
-        // Crisp white inner arc for classic arcade slash punch
+        // Crisp HDR white inner arc
         const innerMat = new THREE.MeshBasicMaterial({
-          color: '#ffffff',
+          color: this.hdrColor('#ffffff', 1.8),
           transparent: true,
           opacity: 0.96,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
+          toneMapped: false,
         });
         const inner = new THREE.Mesh(this.slashGeo, innerMat);
         inner.position.set(ev.x, ev.y, ev.z + 0.03);
@@ -274,16 +292,17 @@ export class VfxManager {
       }
       case 'breath': {
         const mat = new THREE.MeshBasicMaterial({
-          color: ev.color,
+          color: this.hdrColor(ev.color, 1.5),
           transparent: true,
-          opacity: 0.68,
+          opacity: 0.72,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
+          toneMapped: false,
         });
         const mesh = new THREE.Mesh(this.breathGeo, mat);
         mesh.position.set(ev.x + ev.facing * (ev.range * 0.45), ev.y, ev.z);
-        mesh.scale.set(ev.range, 0.95, 1.45);
+        mesh.scale.set(ev.range, 0.98, 1.5);
         mesh.rotation.y = ev.facing > 0 ? 0 : Math.PI;
         this.scene.add(mesh);
         this.spawnSparks(ev.x + ev.facing * 2.2, ev.y, ev.z, ev.color, 6);
@@ -292,8 +311,8 @@ export class VfxManager {
           t: 0,
           dur: 0.42,
           update: (p) => {
-            mat.opacity = (1 - p) * 0.72;
-            mesh.scale.set(ev.range * (0.7 + p * 0.45), 0.75 + p * 0.6, 1.2 + p * 0.9);
+            mat.opacity = (1 - p) * 0.76;
+            mesh.scale.set(ev.range * (0.7 + p * 0.45), 0.75 + p * 0.65, 1.2 + p * 0.95);
           },
         });
         break;
@@ -310,32 +329,57 @@ export class VfxManager {
             ev.z1 + (ev.z2 - ev.z1) * f + (Math.random() - 0.5) * jitter,
           ));
         }
-        const geo = new THREE.BufferGeometry().setFromPoints(pts);
-        const mat = new THREE.LineBasicMaterial({ color: ev.color, transparent: true, opacity: 1 });
-        const line = new THREE.Line(geo, mat);
-        this.scene.add(line);
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const outerGeo = new THREE.TubeGeometry(curve, 10, 0.11, 5, false);
+        const innerGeo = new THREE.TubeGeometry(curve, 10, 0.045, 5, false);
+        const outerMat = new THREE.MeshBasicMaterial({
+          color: this.hdrColor(ev.color, 1.7),
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        const innerMat = new THREE.MeshBasicMaterial({
+          color: this.hdrColor('#ffffff', 2.0),
+          transparent: true,
+          opacity: 1,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        const group = new THREE.Group();
+        group.add(new THREE.Mesh(outerGeo, outerMat), new THREE.Mesh(innerGeo, innerMat));
+        this.scene.add(group);
         this.effects.push({
-          obj: line,
+          obj: group,
           t: 0,
-          dur: 0.24,
+          dur: 0.26,
           update: (p) => {
-            mat.opacity = 1 - p;
-            if (p >= 1) geo.dispose();
+            outerMat.opacity = (1 - p) * 0.9;
+            innerMat.opacity = 1 - p;
+            if (p >= 1) {
+              outerGeo.dispose();
+              innerGeo.dispose();
+              outerMat.dispose();
+              innerMat.dispose();
+            }
           },
         });
         break;
       }
       case 'pillar': {
         const mat = new THREE.MeshBasicMaterial({
-          color: ev.color,
+          color: this.hdrColor(ev.color, 1.55),
           transparent: true,
           opacity: 0.72,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
+          toneMapped: false,
         });
         const mesh = new THREE.Mesh(this.pillarGeo, mat);
-        mesh.position.set(ev.x, 7, ev.z);
+        mesh.position.set(ev.x, 8, ev.z);
         mesh.scale.set(ev.radius * 0.65, 1, ev.radius * 0.65);
         this.scene.add(mesh);
         this.spawnSparks(ev.x, 0.9, ev.z, ev.color, 6);
@@ -353,12 +397,13 @@ export class VfxManager {
       }
       case 'shockwave': {
         const mat = new THREE.MeshBasicMaterial({
-          color: ev.color,
+          color: this.hdrColor(ev.color, 1.55),
           transparent: true,
-          opacity: 0.85,
+          opacity: 0.88,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
+          toneMapped: false,
         });
         const mesh = new THREE.Mesh(this.ringGeo, mat);
         mesh.position.set(ev.x, 0.14, ev.z);
@@ -370,7 +415,7 @@ export class VfxManager {
           t: 0,
           dur: 0.52,
           update: (p) => {
-            mat.opacity = (1 - p) * 0.85;
+            mat.opacity = (1 - p) * 0.88;
             mesh.scale.setScalar(0.5 + p * ev.radius);
           },
         });
@@ -438,6 +483,12 @@ export class VfxManager {
         this.spawnHitBurst(pr.x2, pr.y2, pr.z2, pr.color, false);
         this.scene.remove(pr.mesh);
         (pr.mesh.material as THREE.Material).dispose();
+        pr.mesh.traverse((child) => {
+          if (child !== pr.mesh && (child as THREE.Mesh).isMesh) {
+            const m = (child as THREE.Mesh).material;
+            if (m && !Array.isArray(m)) m.dispose();
+          }
+        });
         this.projectiles.splice(i, 1);
       }
     }

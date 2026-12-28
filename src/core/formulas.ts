@@ -194,8 +194,15 @@ export function computeEffectiveUnitStats(
 export function calcUpgradeCost(def: UnitDefinition, currentStar: number): { gold: number; soul: number } {
   const baseGold = Math.max(45, Math.round(def.costGold * 1.4));
   const baseSoul = Math.max(8, Math.round((def.costSoul + 6) * 1.3));
+  if (currentStar <= 10) {
+    return {
+      gold: Math.round(baseGold * Math.pow(1.48, currentStar - 1)),
+      soul: Math.round(baseSoul * Math.pow(1.42, currentStar - 1)),
+    };
+  }
+  const extra = currentStar - 10;
   return {
-    gold: Math.round(baseGold * Math.pow(1.48, currentStar - 1)),
-    soul: Math.round(baseSoul * Math.pow(1.42, currentStar - 1)),
+    gold: Math.round(baseGold * Math.pow(1.48, 9) * (1 + extra * 0.28)),
+    soul: Math.round(baseSoul * Math.pow(1.42, 9) * (1 + extra * 0.24)),
   };
 }

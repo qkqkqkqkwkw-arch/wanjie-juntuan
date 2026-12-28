@@ -10,6 +10,7 @@ type DockTab = 'summon' | 'upgrade' | 'fusion' | 'codex';
 
 interface CommandDockProps {
   snap: BattleSnapshot;
+  portraits?: Record<string, string>;
   onSummon: (defId: string) => void;
   onCardBlocked?: (reason: string) => void;
   onMerge: (defId: string) => void;
@@ -21,6 +22,7 @@ interface CommandDockProps {
 
 export const CommandDock: React.FC<CommandDockProps> = ({
   snap,
+  portraits,
   onSummon,
   onCardBlocked,
   onMerge,
@@ -154,7 +156,11 @@ export const CommandDock: React.FC<CommandDockProps> = ({
                     {!canMerge && <span style={{ color: '#cbd5e1' }}>场{alive}</span>}
                   </div>
                   <div className="unit-medallion">
-                    <span className="unit-emoji">{def.iconEmoji}</span>
+                    {portraits?.[id] ? (
+                      <img src={portraits[id]} alt={def.shortName} className="unit-portrait" />
+                    ) : (
+                      <span className="unit-emoji">{def.iconEmoji}</span>
+                    )}
                   </div>
                   <div className="unit-name">{def.shortName}</div>
                   <div className="unit-costs">
@@ -186,17 +192,22 @@ export const CommandDock: React.FC<CommandDockProps> = ({
               return (
                 <div className="row-card" key={id}>
                   <div className="row-card-head">
-                    <div>
-                      <strong style={{ fontSize: 12.5, color: def.accentColor }}>{def.iconEmoji} {def.name} ★{star}</strong>
-                      <div style={{ fontSize: 10.5, color: '#cbd5e1' }}>
-                        血 {eff.stats.maxHp} · 攻 {eff.stats.attack} · DPS {eff.dps} · 甲 {eff.stats.armor} · 符文 {runes.length}/2
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      {portraits?.[id] && (
+                        <img src={portraits[id]} alt={def.shortName} className="row-portrait" />
+                      )}
+                      <div>
+                        <strong style={{ fontSize: 12.5, color: def.accentColor }}>{def.name} ★{star}</strong>
+                        <div style={{ fontSize: 10.5, color: '#cbd5e1' }}>
+                          血 {eff.stats.maxHp} · 攻 {eff.stats.attack} · DPS {eff.dps} · 甲 {eff.stats.armor} · 符文 {runes.length}/2
+                        </div>
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 5 }}>
                       <button className="btn-ghost" onClick={() => onInspect(id)}>词条/符文</button>
                       <button
                         className="btn-gold"
-                        disabled={star >= 10 || snap.gold < cost.gold || snap.soul < cost.soul}
+                        disabled={snap.gold < cost.gold || snap.soul < cost.soul}
                         onClick={() => onUpgrade(id)}
                       >
                         升星 {cost.gold}

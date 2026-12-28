@@ -94,17 +94,19 @@ export const FloatingOverlay: React.FC<FloatingOverlayProps> = ({
 interface ResultModalProps {
   snap: BattleSnapshot;
   onNextStage?: () => void;
+  onEnterEndless?: () => void;
   onRestart: () => void;
   onExit: () => void;
 }
 
-export const ResultModal: React.FC<ResultModalProps> = ({ snap, onNextStage, onRestart, onExit }) => {
+export const ResultModal: React.FC<ResultModalProps> = ({ snap, onNextStage, onEnterEndless, onRestart, onExit }) => {
   if (snap.status !== 'victory' && snap.status !== 'defeat') return null;
   const hasNextStage = snap.status === 'victory' && !snap.isEndless && snap.stageId < 5 && Boolean(onNextStage);
+  const showEndlessBtn = snap.status === 'victory' && !snap.isEndless && Boolean(onEnterEndless);
   return (
     <div className="modal-backdrop">
       <div className="modal-panel" style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 12, color: '#f59e0b', fontWeight: 800 }}>战局结算</div>
+        <div style={{ fontSize: 12, color: '#38bdf8', fontWeight: 800 }}>战局结算</div>
         <h2 style={{ margin: '2px 0', fontSize: 22, color: snap.status === 'victory' ? '#fde047' : '#f87171' }}>
           {snap.status === 'victory' ? '🏆 荡平敌阵 · 大获全胜' : '💀 防线失守 · 遗憾败退'}
         </h2>
@@ -118,10 +120,21 @@ export const ResultModal: React.FC<ResultModalProps> = ({ snap, onNextStage, onR
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
           {hasNextStage && (
-            <button className="btn-gold" style={{ flex: 1, minHeight: 38 }} onClick={onNextStage}>下一关 →</button>
+            <button className="btn-gold" style={{ flex: 1, minHeight: 40 }} onClick={onNextStage}>
+              下一关（第 {snap.stageId + 1} 关）→
+            </button>
           )}
-          <button className={hasNextStage ? 'btn-ghost' : 'btn-gold'} style={{ flex: 1, minHeight: 38 }} onClick={onRestart}>再来一局</button>
-          <button className="btn-ghost" style={{ flex: 1, minHeight: 38 }} onClick={onExit}>返回主界面</button>
+          {showEndlessBtn && (
+            <button
+              className={hasNextStage ? 'btn-ghost' : 'btn-gold'}
+              style={{ flex: 1, minHeight: 40, borderColor: '#c084fc', color: hasNextStage ? '#e9d5ff' : undefined }}
+              onClick={onEnterEndless}
+            >
+              {hasNextStage ? '无尽无限流 ♾' : '开启无尽无限流 ♾ →'}
+            </button>
+          )}
+          <button className={hasNextStage || showEndlessBtn ? 'btn-ghost' : 'btn-gold'} style={{ flex: 1, minHeight: 40 }} onClick={onRestart}>再来一局</button>
+          <button className="btn-ghost" style={{ flex: 1, minHeight: 40 }} onClick={onExit}>返回主界面</button>
         </div>
       </div>
     </div>

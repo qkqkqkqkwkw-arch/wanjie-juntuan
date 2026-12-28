@@ -5,7 +5,9 @@ RAW_DIR="/home/antigravity/wanjie-juntuan/.cache/raw_cc0"
 mkdir -p "$RAW_DIR/kaykit_adventurers" "$RAW_DIR/kaykit_skeletons" "$RAW_DIR/quaternius_monsters" \
          "$RAW_DIR/animals_pack" "$RAW_DIR/dinosaurs_pack" "$RAW_DIR/easy_enemies_pack" \
          "$RAW_DIR/single_knight_pack" "$RAW_DIR/medieval_weapons_pack" \
-         "$RAW_DIR/real_time_strategy_pack" "$RAW_DIR/rpg_items_pack"
+         "$RAW_DIR/real_time_strategy_pack" "$RAW_DIR/rpg_items_pack" \
+         "$RAW_DIR/modular_women" "$RAW_DIR/modular_men" "$RAW_DIR/mech_pack" \
+         "$RAW_DIR/cyberpunk_pack" "$RAW_DIR/modular_sci_fi_guns_pack"
 
 BASE_CAIRNFALL="https://raw.githubusercontent.com/euuuuuuan/cairnfall-public/main/assets/vendor"
 BASE_QUAT="https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb"
@@ -66,12 +68,37 @@ for f in Spider.glb Wasp.glb; do
 done
 
 # Quaternius Single Knight Pack (CC0-1.0)
-fetch_file "$BASE_QUAT/single_knight_pack/KnightCharacter.glb" "$RAW_DIR/single_knight_pack/KnightCharacter.glb"
+for f in KnightCharacter.glb Helmet1.glb Helmet2.glb Helmet3.glb ShoulderPads.glb Sword.glb Katana.glb; do
+  fetch_file "$BASE_QUAT/single_knight_pack/$f" "$RAW_DIR/single_knight_pack/$f"
+done
+
+# Quaternius Modular Women (CC0-1.0)
+for f in SciFi.glb Adventurer.glb Witch.glb Soldier.glb; do
+  fetch_file "$BASE_QUAT/modular_women/$f" "$RAW_DIR/modular_women/$f"
+done
+
+# Quaternius Modular Men (CC0-1.0)
+for f in Spacesuit.glb Swat.glb King.glb Adventurer.glb; do
+  fetch_file "$BASE_QUAT/modular_men/$f" "$RAW_DIR/modular_men/$f"
+done
+
+# Quaternius Animated Mech Pack (CC0-1.0)
+for f in George.glb Leela.glb Mike.glb Stan.glb; do
+  fetch_file "$BASE_QUAT/mech_pack/$f" "$RAW_DIR/mech_pack/$f"
+done
+
+# Quaternius Cyberpunk Pack (CC0-1.0)
+for f in Character.glb Enemy_2Legs.glb Enemy_2Legs_Gun.glb Enemy_Flying_Gun.glb Enemy_Large_Gun.glb; do
+  fetch_file "$BASE_QUAT/cyberpunk_pack/$f" "$RAW_DIR/cyberpunk_pack/$f"
+done
 
 # Quaternius Medieval Weapons Pack (CC0-1.0)
-for f in Sword_Golden.glb Shield_Celtic_Golden.glb Spear.glb Axe_Double.glb Bow_Golden.glb; do
+for f in Sword_Golden.glb Shield_Celtic_Golden.glb Spear.glb Axe_Double.glb Bow_Golden.glb Bow_Evil.glb Claymore.glb Scythe.glb; do
   fetch_file "$BASE_QUAT/medieval_weapons_pack/$f" "$RAW_DIR/medieval_weapons_pack/$f"
 done
+
+# Quaternius Modular Sci-Fi Guns Pack (CC0-1.0)
+fetch_file "$BASE_QUAT/modular_sci_fi_guns_pack/Crossbow_1.glb" "$RAW_DIR/modular_sci_fi_guns_pack/Crossbow_1.glb"
 
 # Quaternius RTS Pack (CC0-1.0)
 for f in TownCenter_SecondAge_Level3.glb WatchTower_SecondAge_Level3.glb WallTowers_DoorClosed_SecondAge.glb \

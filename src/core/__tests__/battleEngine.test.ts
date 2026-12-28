@@ -235,7 +235,7 @@ describe('BattleEngine core gameplay loops', () => {
     expect(eng1.getSnapshot().canUpgradeEraByXp).toBe(false);
     expect(eng1.triggerEraUpgrade()).toBe(true);
     expect(eng1.era).toBe(2);
-    expect(eng1.gold).toBe(30);
+    expect(eng1.gold).toBe(60);
     expect(eng1.pendingEraChoices.length).toBe(3);
 
     // 2. Stage 3 starts at era 2 immediately
@@ -252,7 +252,7 @@ describe('BattleEngine core gameplay loops', () => {
     eng1.step(0.05);
     expect(eng1.timeSec).toBeCloseTo(t0 + 0.15, 4);
 
-    // 5. Castle defense turret damages enemies within 14m of ally castle
+    // 5. Castle defense turret damages enemies within 16m of ally castle
     const rusher = eng1.spawnUnitById('skeleton_guard', 'enemy', ALLY_CASTLE_X + 6, 0)!;
     rusher.maxHp = 2000;
     rusher.hp = 2000;
@@ -268,5 +268,58 @@ describe('BattleEngine core gameplay loops', () => {
     eng1.unitCooldowns['iron_infantry'] = 0;
     expect(eng1.summonUnit('iron_infantry')).toBe(true);
     expect(eng1.drainEvents().some((ev) => ev.kind === 'shockwave')).toBe(true);
+  });
+
+  it('autoSpawn saves gold for higher-tier units and auto-advances eras without stalling on choices', () => {
+    const eng = new BattleEngine({ stageId: 6, faction: 'mixed', save: createDefaultSave(), rng: () => 0.3 });
+    eng.autoSpawn = true;
+    // Give safe frontline so auto-commander saves for T3/T4 instead of blowing gold on T1
+    for (let i = 0; i < 6; i++) {
+      eng.spawnUnitById('iron_infantry', 'ally', -8 + i * 0.5, (i % 3) - 1);
+    }
+    eng.gold = 120;
+    eng.soul = 50;
+    eng.era = 3;
+    const t1Before = eng.units.filter((u) => u.team === 'ally' && u.defId === 'iron_infantry').length;
+    for (let i = 0; i < 30; i++) {
+      eng.step(0.05);
+    }
+    const t1After = eng.units.filter((u) => u.team === 'ally' && u.defId === 'iron_infantry').length;
+    expect(t1After).toBe(t1Before); // did NOT burn gold spamming T1 infantry
+    // Now simulate enough gold to upgrade era through T5 and summon a high-tier unit automatically
+    eng.gold = 1200;
+    eng.soul = 100;
+    for (let i = 0; i < 60; i++) {
+      eng.step(0.05);
+    }
+    expect(eng.era).toBeGreaterThanOrEqual(4);
+    expect(eng.pendingEraChoices.length).toBe(0);
+    const highTierAlive = eng.units.some((u) => u.team === 'ally' && !u.dead && (UNIT_MAP[u.defId]?.tier ?? 1) >= 3);
+    expect(highTierAlive).toBe(true);
+  });
+
+  it('supports unlimited star upgrades beyond ★10 and Endless citadel reconstruction loop', () => {
+    const eng = new BattleEngine({ stageId: 6, faction: 'mixed', save: createDefaultSave(), rng: () => 0.25 });
+    eng.gold = 10_000_000;
+    eng.soul = 1_000_000;
+    for (let s = 1; s < 12; s++) {
+      expect(eng.upgradeUnitStar('iron_infantry')).toBe(true);
+    }
+    expect(eng.unitLevels['iron_infantry']).toBe(12);
+
+    // Endless citadel reconstruction on break
+    const hpBeforeBreak = eng.enemyCastleMaxHp;
+    const coresBefore = eng.cores;
+    eng.enemyCastleHp = 1;
+    eng.spawnUnitById('calamity_dragon', 'ally', ENEMY_CASTLE_X - 3, 0);
+    for (let i = 0; i < 60 && eng.endlessRound < 1; i++) {
+      eng.step(0.05);
+    }
+    expect(eng.status).toBe('playing');
+    expect(eng.endlessRound).toBe(1);
+    expect(eng.enemyCastleMaxHp).toBeGreaterThan(hpBeforeBreak);
+    expect(eng.enemyCastleHp).toBe(eng.enemyCastleMaxHp);
+    expect(eng.cores).toBeGreaterThan(coresBefore);
+    expect(eng.getSnapshot().endlessRound).toBe(1);
   });
 });

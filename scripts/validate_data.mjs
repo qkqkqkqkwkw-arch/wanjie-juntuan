@@ -27,7 +27,7 @@ if (!fs.existsSync(MANIFEST_PATH)) {
     if (buf.length < 100 || buf.toString('ascii', 0, 4) !== 'glTF') {
       errors.push(`Invalid GLB header for "${id}" (${info.file})`);
     }
-    if (buf.length > 1.25 * 1024 * 1024) {
+    if (buf.length > 1.6 * 1024 * 1024) {
       warn.push(`Model "${id}" is large: ${(buf.length / 1024 / 1024).toFixed(2)}MB`);
     }
   }
@@ -39,8 +39,8 @@ if (!fs.existsSync(MANIFEST_PATH)) {
 
   const totalMB = totalBytes / 1024 / 1024;
   console.log(`[ASSETS] ${Object.keys(models).length} GLBs, ${Object.keys(compounds).length} compounds, total=${totalMB.toFixed(2)}MB`);
-  if (totalMB > 16) {
-    warn.push(`Total GLB bundle exceeds 16MB mobile target: ${totalMB.toFixed(2)}MB`);
+  if (totalMB > 22) {
+    warn.push(`Total GLB bundle exceeds 22MB mobile target: ${totalMB.toFixed(2)}MB`);
   }
 
   // Validate units.ts modelId references

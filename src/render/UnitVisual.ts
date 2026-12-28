@@ -11,7 +11,8 @@ SHARED_AURA_GEO.rotateX(-Math.PI / 2);
 const SHARED_HP_BG_GEO = new THREE.PlaneGeometry(1.15, 0.14);
 const SHARED_HP_FG_GEO = new THREE.PlaneGeometry(1.08, 0.09);
 const SHARED_HP_BG_MAT = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.78, depthTest: false });
-const SHARED_SHIELD_GEO = new THREE.SphereGeometry(0.85, 14, 12);
+const SHARED_SHIELD_GEO = new THREE.TorusGeometry(0.72, 0.045, 8, 28);
+SHARED_SHIELD_GEO.rotateX(Math.PI / 2);
 const SHARED_SHADOW_GEO = new THREE.CircleGeometry(0.62, 16);
 SHARED_SHADOW_GEO.rotateX(-Math.PI / 2);
 
@@ -47,6 +48,7 @@ export class UnitVisual {
   private currentAnim: string = 'move';
   private lastAttackSeq = 0;
   private baseEmissives: THREE.Color[] = [];
+  private baseEmissiveIntensities: number[] = [];
   private shieldBubble: THREE.Mesh;
   private contactShadow: THREE.Mesh;
   private hpBg: THREE.Mesh;
@@ -81,14 +83,12 @@ export class UnitVisual {
     this.contactShadow.scale.setScalar(Math.max(0.85, unit.scale * (isAir ? 1.15 : 0.98)));
     this.root.add(this.contactShadow);
 
-    // Translucent golden-blue bubble visible whenever unit has an active shield
+    // Crisp rotating energy halo ring around torso whenever unit has an active shield (never blocks model silhouette!)
     const shieldMat = new THREE.MeshBasicMaterial({
-      color: unit.team === 'ally' ? 0xfde68a : 0x7dd3fc,
+      color: unit.team === 'ally' ? 0x38bdf8 : 0xfb923c,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.78,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
     });
     this.shieldBubble = new THREE.Mesh(SHARED_SHIELD_GEO, shieldMat);
     this.shieldBubble.visible = false;
@@ -141,6 +141,7 @@ export class UnitVisual {
 
   private captureEmissives(): void {
     this.baseEmissives = this.model.materials.map((m) => (m.emissive ? m.emissive.clone() : new THREE.Color(0)));
+    this.baseEmissiveIntensities = this.model.materials.map((m) => (typeof m.emissiveIntensity === 'number' ? m.emissiveIntensity : 1.0));
   }
 
   private swapIfReady(registry: ModelRegistry, castShadow: boolean): void {
@@ -185,7 +186,7 @@ export class UnitVisual {
     // Gentle hover bob for airborne dragons / wasps / bats
     const flyBob = unit.y > 0.2 ? Math.sin(elapsed * 3.8 + unit.uid * 1.1) * 0.18 : 0;
 
-    // Larger hero-scale readability matching the closer v2.0 low-angle camera
+    // Hero-scale readability matching the closer low-angle camera
     const relScale = unit.isElite
       ? 1.52
       : unit.isBoss
@@ -206,19 +207,20 @@ export class UnitVisual {
     const sy = 1 + lungeP * 0.06 - recoilP * 0.18;
     this.modelWrap.scale.set(relScale * sxz, relScale * sy, relScale * sxz);
 
-    // Shield sphere visual
+    // Shield energy halo ring around torso
     const hasShield = !unit.dead && unit.buffs.shield > 0;
     this.shieldBubble.visible = hasShield;
     if (hasShield) {
-      this.shieldBubble.position.y = unit.y + flyBob + this.model.height * relScale * 0.48;
-      this.shieldBubble.scale.setScalar(Math.max(0.95, this.model.height * relScale * 0.56));
+      this.shieldBubble.position.y = unit.y + flyBob + this.model.height * relScale * 0.44 + Math.sin(elapsed * 3.2 + unit.uid) * 0.08;
+      this.shieldBubble.scale.setScalar(Math.max(0.82, relScale * 0.88));
+      this.shieldBubble.rotation.z += dt * 1.4;
     }
 
     for (const mixer of this.model.mixers) {
       mixer.update(dt);
     }
 
-    // Status-driven emissive feedback: hit flash > undying gold > burn orange > frost ice-blue > base
+    // Status-driven emissive feedback: hit flash > undying gold > burn orange > frost ice-blue > base HDR
     const flash = unit.hitFlashTimer > 0 && !unit.dead;
     const isUndying = !unit.dead && unit.buffs.undyingTimer > 0;
     const isBurn = !unit.dead && unit.buffs.burnTimer > 0;
@@ -228,19 +230,19 @@ export class UnitVisual {
       if (!m.emissive) continue;
       if (flash) {
         m.emissive.setHex(0xffffff);
-        m.emissiveIntensity = 0.96;
+        m.emissiveIntensity = 1.65;
       } else if (isUndying) {
         m.emissive.setHex(0xfde047);
-        m.emissiveIntensity = 0.55 + Math.sin(elapsed * 22) * 0.3;
+        m.emissiveIntensity = 1.2 + Math.sin(elapsed * 22) * 0.45;
       } else if (isBurn) {
         m.emissive.setHex(0xf97316);
-        m.emissiveIntensity = 0.42;
+        m.emissiveIntensity = 0.85;
       } else if (isSlow) {
         m.emissive.setHex(0x38bdf8);
-        m.emissiveIntensity = 0.38;
+        m.emissiveIntensity = 0.85;
       } else {
         m.emissive.copy(this.baseEmissives[i]);
-        m.emissiveIntensity = 1.0;
+        m.emissiveIntensity = this.baseEmissiveIntensities[i] ?? 1.0;
       }
     }
 

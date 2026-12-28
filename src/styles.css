@@ -1,17 +1,17 @@
 :root {
-  --bg: #080d1a;
-  --panel: rgba(11, 17, 32, 0.92);
-  --panel-solid: #0f172a;
-  --panel-soft: rgba(30, 41, 59, 0.72);
-  --gold: #f59e0b;
+  --bg: #0f1b38;
+  --panel: rgba(13, 25, 52, 0.84);
+  --panel-solid: #102042;
+  --panel-soft: rgba(30, 58, 108, 0.65);
+  --gold: #38bdf8;
   --gold-light: #fde68a;
-  --border: rgba(245, 158, 11, 0.32);
-  --border-subtle: rgba(148, 163, 184, 0.22);
+  --border: rgba(56, 189, 248, 0.42);
+  --border-subtle: rgba(125, 211, 252, 0.24);
   --text: #f8fafc;
-  --muted: #94a3b8;
+  --muted: #cbd5e1;
   --ally: #38bdf8;
-  --enemy: #ef4444;
-  --soul: #c084fc;
+  --enemy: #f43f5e;
+  --soul: #d8b4fe;
   --core: #fb923c;
   --heal: #4ade80;
   --safe-top: env(safe-area-inset-top, 0px);
@@ -552,14 +552,54 @@ button:active {
 }
 
 .unit-medallion {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.16), rgba(15, 23, 42, 0.65));
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: radial-gradient(circle at 50% 35%, rgba(30, 64, 115, 0.58), rgba(6, 10, 22, 0.90));
+  border: 1px solid rgba(125, 211, 252, 0.38);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.unit-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+}
+
+.row-portrait {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 35%, rgba(30, 64, 115, 0.55), rgba(6, 10, 22, 0.90));
+  border: 1px solid rgba(125, 211, 252, 0.38);
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.inspector-portrait-box {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, rgba(30, 64, 115, 0.65), rgba(6, 10, 22, 0.92));
+  border: 1.5px solid rgba(125, 211, 252, 0.52);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.active-chip {
+  border-color: #38bdf8 !important;
+  color: #e0f2fe !important;
+  background: rgba(2, 132, 199, 0.34) !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.28);
 }
 
 .unit-emoji { font-size: 19px; line-height: 1; }
@@ -738,10 +778,10 @@ button:active {
   overflow-y: auto;
   padding: calc(var(--safe-top) + 18px) 14px calc(var(--safe-bottom) + 24px);
   background:
-    radial-gradient(circle at 50% 10%, rgba(245, 158, 11, 0.24), transparent 46%),
-    radial-gradient(circle at 15% 80%, rgba(56, 189, 248, 0.14), transparent 42%),
-    radial-gradient(circle at 85% 82%, rgba(168, 85, 247, 0.16), transparent 45%),
-    #080d1a;
+    radial-gradient(circle at 22% 16%, rgba(56, 189, 248, 0.34), transparent 46%),
+    radial-gradient(circle at 78% 18%, rgba(192, 132, 252, 0.32), transparent 44%),
+    radial-gradient(circle at 50% 88%, rgba(14, 165, 233, 0.28), transparent 48%),
+    linear-gradient(160deg, #0f1b3d 0%, #172554 52%, #1e1b4b 100%);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -758,14 +798,14 @@ button:active {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.16em;
-  color: var(--gold);
+  color: #7dd3fc;
 }
 
 .title-main {
   margin: 0;
   font-size: 28px;
   font-weight: 900;
-  background: linear-gradient(180deg, #fef3c7 0%, #f59e0b 100%);
+  background: linear-gradient(90deg, #e0f2fe 0%, #7dd3fc 35%, #fde047 70%, #f0abfc 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1008,18 +1048,18 @@ button:active {
     padding: 4px 3px 3px;
   }
   .unit-medallion {
-    width: 26px;
-    height: 26px;
+    width: 34px;
+    height: 34px;
   }
   .unit-emoji {
     font-size: 17px;
   }
   .fab-column {
-    bottom: 122px;
+    bottom: 142px;
     right: max(10px, var(--safe-right));
   }
   .bottom-left-tools {
-    bottom: 122px;
+    bottom: 142px;
     left: max(10px, var(--safe-left));
   }
   .wave-tag {
@@ -1078,7 +1118,7 @@ button:active {
     font-size: 10px;
   }
   .command-dock {
-    max-height: 104px;
+    max-height: 112px;
   }
   .command-dock.drawer-open {
     height: 62dvh;
@@ -1095,13 +1135,14 @@ button:active {
     padding: 3px 4px 4px;
   }
   .unit-card {
-    min-height: 60px;
+    min-height: 66px;
     padding: 3px 3px 2px;
     border-radius: 8px;
   }
   .unit-medallion {
-    width: 22px;
-    height: 22px;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
   }
   .unit-emoji {
     font-size: 14px;
@@ -1441,4 +1482,127 @@ button:active {
   color: #64748b;
   line-height: 1.4;
 }
+
+/* ============ MANUAL ORIENTATION LOCK (auto / landscape / portrait) ============ */
+.app-shell[data-orient='portrait'] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.app-shell[data-orient='portrait'] .battlefield-wrap {
+  position: relative !important;
+  inset: auto !important;
+  flex: 1 1 auto !important;
+  min-height: 200px !important;
+}
+.app-shell[data-orient='portrait'] .top-hud {
+  position: relative !important;
+  background: linear-gradient(180deg, rgba(13, 25, 52, 0.96), rgba(13, 25, 52, 0.88)) !important;
+  border-bottom: 1px solid var(--border) !important;
+  pointer-events: auto !important;
+}
+.app-shell[data-orient='portrait'] .command-dock {
+  position: relative !important;
+  height: 33dvh !important;
+  min-height: 218px !important;
+  max-height: 280px !important;
+  background: var(--panel) !important;
+}
+.app-shell[data-orient='portrait'] .summon-grid {
+  grid-template-columns: repeat(4, 1fr) !important;
+}
+.app-shell[data-orient='portrait'] .summon-grid[data-count='6'] {
+  grid-template-columns: repeat(3, 1fr) !important;
+}
+.app-shell[data-orient='portrait'] .fab-column,
+.app-shell[data-orient='portrait'] .bottom-left-tools {
+  bottom: 12px !important;
+}
+
+/* Virtual CW 90° Landscape Lock when phone is held upright */
+.app-shell[data-rotate='cw90'],
+.title-screen[data-rotate='cw90'] {
+  position: fixed !important;
+  top: 0 !important;
+  left: 100vw !important;
+  width: 100dvh !important;
+  height: 100vw !important;
+  max-width: none !important;
+  margin: 0 !important;
+  transform: rotate(90deg);
+  transform-origin: top left;
+  z-index: 30;
+}
+
+.app-shell[data-rotate='cw90'] .battlefield-wrap {
+  position: absolute !important;
+  inset: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  z-index: 1;
+}
+.app-shell[data-rotate='cw90'] .top-hud {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  padding: 4px 8px 6px !important;
+  gap: 3px !important;
+  background: linear-gradient(180deg, rgba(10, 20, 44, 0.90) 0%, rgba(10, 20, 44, 0.54) 76%, transparent 100%) !important;
+  border-bottom: none !important;
+  pointer-events: none;
+}
+.app-shell[data-rotate='cw90'] .top-hud .era-badge,
+.app-shell[data-rotate='cw90'] .top-hud .hud-actions,
+.app-shell[data-rotate='cw90'] .top-hud button {
+  pointer-events: auto;
+}
+.app-shell[data-rotate='cw90'] .command-dock {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 118px !important;
+  padding: 0 8px 4px !important;
+  overflow: hidden !important;
+  background: rgba(13, 25, 52, 0.88) !important;
+  backdrop-filter: blur(8px);
+}
+.app-shell[data-rotate='cw90'] .command-dock:not(.drawer-open) .dock-body {
+  overflow: hidden !important;
+}
+.app-shell[data-rotate='cw90'] .command-dock.drawer-open {
+  height: 60vw !important;
+  max-height: 250px !important;
+}
+.app-shell[data-rotate='cw90'] .summon-grid,
+.app-shell[data-rotate='cw90'] .summon-grid[data-count='6'] {
+  grid-template-columns: repeat(var(--dock-cols, 8), minmax(0, 1fr)) !important;
+  gap: 5px !important;
+}
+.app-shell[data-rotate='cw90'] .unit-card {
+  min-height: 64px !important;
+  min-width: 0 !important;
+  padding: 3px 2px 2px !important;
+}
+.app-shell[data-rotate='cw90'] .unit-medallion {
+  width: 26px !important;
+  height: 26px !important;
+}
+.app-shell[data-rotate='cw90'] .fab-column,
+.app-shell[data-rotate='cw90'] .bottom-left-tools {
+  bottom: 122px !important;
+}
+.app-shell[data-rotate='cw90'] .modal-backdrop {
+  position: absolute !important;
+}
+.title-screen[data-rotate='cw90'] .race-grid {
+  grid-template-columns: repeat(4, 1fr) !important;
+}
+.title-screen[data-rotate='cw90'] .stage-strip {
+  grid-template-columns: repeat(6, 1fr) !important;
+}
+
 

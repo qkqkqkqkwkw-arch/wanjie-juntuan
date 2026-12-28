@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BattleEngine } from '../core/battleEngine';
-import { BattleSnapshot, CameraMode, FactionId, PersistentSave, QualityTier } from '../core/types';
+import { BattleSnapshot, CameraMode, FactionId, OrientationMode, PersistentSave, QualityTier } from '../core/types';
 import { ALL_TALENTS } from '../data/races';
 import { FUSION_RECIPES } from '../data/fusions';
 import { UNIT_LIST } from '../data/units';
@@ -8,6 +8,7 @@ import { STAGE_MAP } from '../data/stages';
 import { ModelRegistry } from '../render/ModelRegistry';
 import { BattleScene, FloatingTextScreen } from '../render/BattleScene';
 import { AudioManager, AudioMode } from '../render/AudioManager';
+import { renderUnitPortraits } from '../render/PortraitRenderer';
 import { saveAdapter } from '../services/saveAdapter';
 import { TitleScreen } from './TitleScreen';
 import { TopHud } from './TopHud';
@@ -40,6 +41,23 @@ function toggleDesktopFullscreen(): void {
   }
 }
 
+function tryLockScreenOrientation(mode: OrientationMode): void {
+  try {
+    const orient = screen.orientation as ScreenOrientation & {
+      lock?: (orientation: string) => Promise<void>;
+      unlock?: () => void;
+    };
+    if (!orient) return;
+    if (mode === 'auto') {
+      orient.unlock?.();
+    } else if (typeof orient.lock === 'function') {
+      orient.lock(mode === 'landscape' ? 'landscape' : 'portrait')?.catch(() => {});
+    }
+  } catch {
+    // Gracefully rely on CSS virtual orientation lock when native lock is unsupported
+  }
+}
+
 function setupQaShowcase(engine: BattleEngine): void {
   engine.era = 5;
   engine.gold = 9999;
@@ -51,24 +69,21 @@ function setupQaShowcase(engine: BattleEngine): void {
   engine.drainEvents();
 
   const allyLineup: Array<[string, number, number]> = [
-    ['iron_infantry', -4.2, -2.0],
-    ['iron_infantry', -4.2, 1.8],
-    ['paladin', -7.2, 0.2],
-    ['longbow_ranger', -18.0, -3.0],
-    ['royal_cavalry', -11.5, -3.1],
-    ['wolf_rider', -11.5, 2.8],
-    ['demon_bull', -9.6, 1.1],
-    ['armored_triceratops', -15.8, 1.5],
-    ['holy_dragon', -10.5, -3.8],
-    ['calamity_dragon', -20.5, 0.7],
+    ['iron_infantry', -3.8, -2.1],
+    ['paladin', -6.8, 0.2],
+    ['longbow_ranger', -14.8, -2.6],
+    ['archmage', -17.5, 2.2],
+    ['holy_arbiter', -10.8, 1.4],
+    ['war_bull', -8.8, -3.2],
+    ['holy_dragon', -12.2, -3.6],
   ];
   const enemyLineup: Array<[string, number, number]> = [
-    ['skeleton_guard', 4.4, -1.8],
-    ['skeleton_archer', 17.5, -2.8],
-    ['abyss_spider', 7.2, 2.6],
-    ['hell_knight', 12.0, 1.8],
-    ['ancient_behemoth', 18.2, 0.7],
-    ['abyss_dragon', 13.5, -3.6],
+    ['skeleton_guard', 3.8, -1.8],
+    ['skeleton_archer', 12.2, -2.6],
+    ['necromancer', 16.5, 1.8],
+    ['eternal_lich_king', 9.2, 1.2],
+    ['demon_bull', 14.0, -3.0],
+    ['abyss_dragon', 11.4, -3.6],
   ];
   for (const [id, x, z] of allyLineup) {
     engine.spawnUnitById(id, 'ally', x, z);
@@ -87,6 +102,11 @@ export const App: React.FC = () => {
   const [runNonce, setRunNonce] = useState<number>(0);
   const [loadProgress, setLoadProgress] = useState(0);
   const [modelsReady, setModelsReady] = useState(false);
+  const [portraits, setPortraits] = useState<Record<string, string>>({});
+  const [viewport, setViewport] = useState(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 720,
+  }));
 
   const [snap, setSnap] = useState<BattleSnapshot | null>(null);
   const [floaters, setFloaters] = useState<FloatingTextScreen[]>([]);
@@ -109,6 +129,23 @@ export const App: React.FC = () => {
   const showBattleMenuRef = useRef(false);
   const inspectIdRef = useRef<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  const orientationMode: OrientationMode = save.orientationMode ?? 'auto';
+  const forceRotate = orientationMode === 'landscape' && viewport.w < viewport.h;
+
+  useEffect(() => {
+    const onVpResize = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
+      sceneRef.current?.resize();
+    };
+    window.addEventListener('resize', onVpResize);
+    return () => window.removeEventListener('resize', onVpResize);
+  }, []);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => sceneRef.current?.resize(), 40);
+    return () => window.clearTimeout(t);
+  }, [orientationMode, forceRotate]);
 
   const showToast = useCallback((msg: string) => {
     setActionToast(msg);
@@ -145,7 +182,7 @@ export const App: React.FC = () => {
     inspectIdRef.current = inspectId;
   }, [inspectId]);
 
-  // Initialize shared registry & audio, preload GLB assets in background immediately
+  // Initialize shared registry & audio, preload GLB assets in background, then snapshot 3D portraits
   useEffect(() => {
     const registry = new ModelRegistry();
     const audio = new AudioManager();
@@ -154,7 +191,7 @@ export const App: React.FC = () => {
     audioRef.current = audio;
 
     const modelIds = new Set<string>([
-      'fortress_ally', 'fortress_enemy', 'pine_group', 'rock_group',
+      'fortress_ally', 'fortress_enemy',
       'drop_gold', 'drop_soul', 'drop_core', 'drop_rune', 'skeleton_minion',
       ...UNIT_LIST.map((u) => u.modelId),
     ]);
@@ -163,6 +200,11 @@ export const App: React.FC = () => {
     }).then(() => {
       setModelsReady(true);
       sceneRef.current?.rebuildProps();
+      // Generate crisp transparent 3D unit portraits offscreen and immediately release context
+      const generated = renderUnitPortraits(registry, UNIT_LIST);
+      if (Object.keys(generated).length > 0) {
+        setPortraits(generated);
+      }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -310,6 +352,16 @@ export const App: React.FC = () => {
     sceneRef.current?.applyQuality(q);
   };
 
+  const handleCycleOrientation = () => {
+    const next: OrientationMode =
+      orientationMode === 'auto' ? 'landscape' : orientationMode === 'landscape' ? 'portrait' : 'auto';
+    persist((prev) => ({ ...prev, orientationMode: next }));
+    tryLockScreenOrientation(next);
+    audioRef.current?.unlock();
+    audioRef.current?.play('ui');
+    showToast(next === 'auto' ? '方向：自动适应' : next === 'landscape' ? '方向：已锁定横屏' : '方向：已锁定竖屏');
+  };
+
   const handleCycleAudioMode = () => {
     const next: AudioMode = currentAudioMode === 'full' ? 'cues' : currentAudioMode === 'cues' ? 'muted' : 'full';
     if (audioRef.current) {
@@ -348,10 +400,13 @@ export const App: React.FC = () => {
           selectedStage={selectedStage}
           loadingProgress={loadProgress}
           modelsReady={modelsReady}
+          orientationMode={orientationMode}
+          forceRotate={forceRotate}
           onSelectFaction={(f) => { setSelectedFaction(f); persist((p) => ({ ...p, lastFaction: f })); }}
           onSelectStage={setSelectedStage}
           onBuyTalent={handleBuyTalent}
           onSetQuality={handleSetQuality}
+          onCycleOrientation={handleCycleOrientation}
           onExportSave={() => saveAdapter.exportCode(save)}
           onImportSave={(code) => {
             const imported = saveAdapter.importCode(code);
@@ -388,7 +443,11 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="app-shell">
+    <div
+      className="app-shell"
+      data-orient={orientationMode}
+      data-rotate={forceRotate ? 'cw90' : 'none'}
+    >
       {snap && (
         <TopHud
           snap={snap}
@@ -427,7 +486,7 @@ export const App: React.FC = () => {
             eng.autoMerge = next;
             audioRef.current?.unlock();
             audioRef.current?.play('ui');
-            showToast(next ? '🤖 已开启全自动托管（出兵 + 精英合体）' : '已关闭全自动托管');
+            showToast(next ? '🤖 已开启智能托管（升本+攒钱出高阶+合体）' : '已关闭全自动托管');
             refreshSnap();
           }}
           onOpenGuide={() => {
@@ -474,6 +533,7 @@ export const App: React.FC = () => {
       {snap && (
         <CommandDock
           snap={snap}
+          portraits={portraits}
           onSummon={(id) => {
             audioRef.current?.unlock();
             if (engineRef.current?.summonUnit(id)) trackCodex([id]);
@@ -509,6 +569,14 @@ export const App: React.FC = () => {
             setShowGuide(false);
             setSelectedStage((s) => Math.min(5, s + 1));
           } : undefined}
+          onEnterEndless={!snap.isEndless ? () => {
+            setInspectId(null);
+            setManualPaused(false);
+            setShowBattleMenu(false);
+            setShowGuide(false);
+            setSelectedStage(6);
+            setRunNonce((n) => n + 1);
+          } : undefined}
           onRestart={() => {
             setInspectId(null);
             setManualPaused(false);
@@ -532,6 +600,7 @@ export const App: React.FC = () => {
         <UnitInspectorModal
           defId={inspectId}
           snap={snap}
+          portrait={inspectId ? portraits[inspectId] : undefined}
           onClose={() => setInspectId(null)}
           onUpgrade={(id) => { engineRef.current?.upgradeUnitStar(id); refreshSnap(); }}
           onEquipRune={(id, rid) => { engineRef.current?.equipRune(id, rid); refreshSnap(); }}
@@ -544,6 +613,7 @@ export const App: React.FC = () => {
           snap={snap}
           cameraMode={cameraMode}
           quality={save.quality}
+          orientationMode={orientationMode}
           audioMode={currentAudioMode}
           onClose={() => setShowBattleMenu(false)}
           onToggleAutoSpawn={() => {
@@ -567,6 +637,7 @@ export const App: React.FC = () => {
             setShowResetPan(false);
           }}
           onCycleQuality={() => handleSetQuality(save.quality === 'low' ? 'medium' : save.quality === 'medium' ? 'high' : 'low')}
+          onCycleOrientation={handleCycleOrientation}
           onCycleAudioMode={handleCycleAudioMode}
           onFullscreenLandscape={() => {
             toggleDesktopFullscreen();

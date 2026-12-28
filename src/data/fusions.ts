@@ -9,8 +9,8 @@ export const FUSION_RECIPES: FusionRecipe[] = [
   {
     id: 'fuse_holy_arbiter',
     resultUnitId: 'holy_arbiter',
-    name: '圣光裁决者',
-    description: '铁甲盾墙与圣殿信仰融合：真伤重击、全队光环与不屈战魂。',
+    name: '圣光裁决机甲',
+    description: '星甲卫兵与圣殿骑士融合：真伤重击、全队光环与不屈战魂。',
     ingredientA: 'iron_infantry',
     ingredientB: 'paladin',
     minLiveEach: 1,
@@ -61,8 +61,8 @@ export const FUSION_RECIPES: FusionRecipe[] = [
   {
     id: 'fuse_astral_archmage',
     resultUnitId: 'astral_archmage',
-    name: '星界元素大贤者',
-    description: '光暗双法融合：三重连锁闪电、冰封缓速与圣光群体愈合。',
+    name: '星穹贤者机甲',
+    description: '光暗双法融合驱动：三重连锁闪电、冰封缓速与圣光群体愈合。',
     ingredientA: 'archmage',
     ingredientB: 'necromancer',
     minLiveEach: 1,
@@ -74,8 +74,8 @@ export const FUSION_RECIPES: FusionRecipe[] = [
   {
     id: 'fuse_eternal_lich',
     resultUnitId: 'eternal_lich_king',
-    name: '永夜不死君王',
-    description: '骸骨不灭与炼狱死骑熔铸：亡语军团、反伤圣盾与不屈统领。',
+    name: '永夜君王机甲',
+    description: '骸骨机兵与炼狱死骑熔铸：亡语军团、反伤圣盾与不屈统领。',
     ingredientA: 'skeleton_guard',
     ingredientB: 'hell_knight',
     minLiveEach: 1,

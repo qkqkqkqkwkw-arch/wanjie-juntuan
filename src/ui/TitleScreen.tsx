@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
-import { FactionId, PersistentSave, QualityTier } from '../core/types';
+import { FactionId, OrientationMode, PersistentSave, QualityTier } from '../core/types';
 import { ALL_TALENTS, RACE_LIST } from '../data/races';
 import { STAGE_LIST } from '../data/stages';
+
+const ORIENT_LABELS: Record<OrientationMode, string> = {
+  auto: '自动',
+  landscape: '锁横屏',
+  portrait: '锁竖屏',
+};
 
 interface TitleScreenProps {
   save: PersistentSave;
@@ -9,10 +15,13 @@ interface TitleScreenProps {
   selectedStage: number;
   loadingProgress: number;
   modelsReady: boolean;
+  orientationMode: OrientationMode;
+  forceRotate: boolean;
   onSelectFaction: (f: FactionId) => void;
   onSelectStage: (id: number) => void;
   onBuyTalent: (talentId: string) => void;
   onSetQuality: (q: QualityTier) => void;
+  onCycleOrientation: () => void;
   onExportSave: () => string;
   onImportSave: (code: string) => boolean;
   onOpenGuide: () => void;
@@ -25,10 +34,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   selectedStage,
   loadingProgress,
   modelsReady,
+  orientationMode,
+  forceRotate,
   onSelectFaction,
   onSelectStage,
   onBuyTalent,
   onSetQuality,
+  onCycleOrientation,
   onExportSave,
   onImportSave,
   onOpenGuide,
@@ -39,12 +51,18 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   const [saveCode, setSaveCode] = useState('');
   const [ioMsg, setIoMsg] = useState('');
 
+  const qLabel = save.quality === 'low' ? '流畅' : save.quality === 'medium' ? '高清' : '2K+ 超清';
+
   return (
-    <div className="title-screen">
+    <div
+      className="title-screen"
+      data-orient={orientationMode}
+      data-rotate={forceRotate ? 'cw90' : 'none'}
+    >
       <div className="title-hero">
-        <div className="title-kicker">3D 史诗横屏大战场 · 安卓 / 电脑自适应</div>
+        <div className="title-kicker">2K+ 星穹科幻魔幻 · 安卓 / 电脑自适应</div>
         <h1 className="title-main">万界军团：纪元对推</h1>
-        <p className="title-sub">24兵种 · 20词条 · 符文镶嵌 · 三合一 · 6神话合成</p>
+        <p className="title-sub">96m 长战线 · 24兵种机甲巨龙 · 无限升星 · 无尽轮回</p>
       </div>
 
       <div className="section-label">
@@ -60,19 +78,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <strong style={{ color: r.color, fontSize: 14 }}>{r.name}</strong>
-              <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'rgba(245,158,11,0.18)', color: '#fde68a' }}>
+              <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'rgba(56,189,248,0.18)', color: '#bae6fd' }}>
                 {r.badge}
               </span>
             </div>
             <div style={{ fontSize: 11, color: '#e2e8f0', fontWeight: 700 }}>{r.subtitle}</div>
-            <div style={{ fontSize: 10.5, color: '#94a3b8', lineHeight: 1.35 }}>{r.passiveSummary}</div>
+            <div style={{ fontSize: 10.5, color: '#cbd5e1', lineHeight: 1.35 }}>{r.passiveSummary}</div>
           </button>
         ))}
       </div>
 
       <div className="section-label">
         <span>2. 选择战局模式</span>
-        <span style={{ color: '#94a3b8', fontWeight: 600 }}>最高无尽：第 {save.endlessBestWave} 波</span>
+        <span style={{ color: '#bae6fd', fontWeight: 600 }}>最高无尽：第 {save.endlessBestWave} 波</span>
       </div>
       <div className="stage-strip">
         {STAGE_LIST.map((st) => {
@@ -83,8 +101,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               className={`stage-btn ${selectedStage === st.id ? 'selected' : ''}`}
               onClick={() => onSelectStage(st.id)}
             >
-              <strong style={{ fontSize: 12, color: st.isEndless ? '#c084fc' : '#f8fafc' }}>{st.name}</strong>
-              <span style={{ fontSize: 10, color: '#94a3b8' }}>{st.difficulty}</span>
+              <strong style={{ fontSize: 12, color: st.isEndless ? '#e879f9' : '#f8fafc' }}>{st.name}</strong>
+              <span style={{ fontSize: 10, color: '#cbd5e1' }}>{st.difficulty}</span>
               {perk && <span className="stage-perk">{perk}</span>}
             </button>
           );
@@ -92,13 +110,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </div>
 
       <button className="start-cta" onClick={onStart}>
-        {modelsReady ? '立即出征开战' : `加载 3D 兵模中 (${Math.round(loadingProgress * 100)}%) · 点此直接开战`}
+        {modelsReady ? '立即出征开战' : `加载 3D 机甲兵模中 (${Math.round(loadingProgress * 100)}%) · 点此直接开战`}
       </button>
 
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
         <button
           className="btn-ghost"
-          style={{ borderColor: '#f59e0b', color: '#fde68a', background: 'rgba(66, 32, 6, 0.45)' }}
+          style={{ borderColor: '#38bdf8', color: '#bae6fd', background: 'rgba(12, 74, 110, 0.45)' }}
           onClick={onOpenGuide}
         >
           玩法说明
@@ -110,15 +128,21 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           className="btn-ghost"
           onClick={() => onSetQuality(save.quality === 'low' ? 'medium' : save.quality === 'medium' ? 'high' : 'low')}
         >
-          画质：{save.quality === 'low' ? '流畅' : save.quality === 'medium' ? '均衡' : '极致'}
+          画质：{qLabel}
+        </button>
+        <button
+          className={`btn-ghost ${orientationMode !== 'auto' ? 'active-chip' : ''}`}
+          onClick={onCycleOrientation}
+        >
+          方向：{ORIENT_LABELS[orientationMode]}
         </button>
         <button className="btn-ghost" onClick={() => { setSaveCode(onExportSave()); setIoMsg(''); setShowSaveIo(true); }}>
           存档码
         </button>
       </div>
 
-      <div style={{ textAlign: 'center', fontSize: 10, color: '#64748b', lineHeight: 1.35 }}>
-        横屏直玩 · 浏览器菜单「添加到主屏幕」可隐藏地址栏独立运行
+      <div style={{ textAlign: 'center', fontSize: 10, color: '#94a3b8', lineHeight: 1.35 }}>
+        支持手动「锁横屏 / 锁竖屏」防误转 · 浏览器菜单「添加到主屏幕」可全屏独立运行
       </div>
 
       {showTalents && (

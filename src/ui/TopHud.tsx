@@ -99,7 +99,9 @@ export const TopHud: React.FC<TopHudProps> = ({
               战功 {snap.xp}/{snap.xpToNextEra}
             </span>
           )}
-          <span className="wave-inline">{snap.stageName} · {snap.waveLabel}</span>
+          <span className="wave-inline">
+            {snap.isEndless ? `无尽R${snap.endlessRound + 1}` : snap.stageName} · {snap.waveLabel}
+          </span>
         </div>
 
         <div className="hud-actions">
