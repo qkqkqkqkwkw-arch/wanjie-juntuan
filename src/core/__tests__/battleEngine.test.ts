@@ -19,7 +19,7 @@ import {
   getThornsReflect,
   getTreasureHunterBonus,
 } from '../traits';
-import { ALLY_CASTLE_X, ALLY_UNIT_CAP, BattleEngine, ENEMY_CASTLE_X, ENEMY_UNIT_CAP, ERA_GOLD_COSTS } from '../battleEngine';
+import { ALLY_CASTLE_X, ALLY_UNIT_CAP, BATTLEFIELD_HALF_Z, BattleEngine, ENEMY_CASTLE_X, ENEMY_UNIT_CAP, ERA_GOLD_COSTS } from '../battleEngine';
 import { createDefaultSave } from '../../services/saveAdapter';
 import { UNIT_LIST, UNIT_MAP } from '../../data/units';
 import { TRAIT_LIST } from '../../data/traits';
@@ -105,12 +105,13 @@ describe('formulas & 20 semantic traits', () => {
   });
 });
 
-describe('BattleEngine v4.0 mass-battle core loops', () => {
-  it('exposes widened 112m warfield and 180+180 unit caps', () => {
-    expect(ALLY_CASTLE_X).toBe(-56);
-    expect(ENEMY_CASTLE_X).toBe(56);
-    expect(ALLY_UNIT_CAP).toBe(180);
-    expect(ENEMY_UNIT_CAP).toBe(180);
+describe('BattleEngine v5.0 grand-warfield core loops', () => {
+  it('exposes widened 144x44m warfield and 200+200 unit caps', () => {
+    expect(ALLY_CASTLE_X).toBe(-72);
+    expect(ENEMY_CASTLE_X).toBe(72);
+    expect(BATTLEFIELD_HALF_Z).toBe(22);
+    expect(ALLY_UNIT_CAP).toBe(200);
+    expect(ENEMY_UNIT_CAP).toBe(200);
   });
 
   it('supports batch regiment summoning (x1/x2/x4/max) and direct T5 unlock at era 5', () => {
@@ -315,5 +316,67 @@ describe('BattleEngine v4.0 mass-battle core loops', () => {
     expect(eng.enemyCastleMaxHp).toBeGreaterThan(hpBeforeBreak);
     expect(eng.enemyCastleHp).toBe(eng.enemyCastleMaxHp);
     expect(eng.getSnapshot().endlessRound).toBe(1);
+  });
+
+  it('sustains Stage 1 war past 45s with active enemy counter-pressure (no early steamroll)', () => {
+    const eng = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.35 });
+    eng.autoSpawn = true;
+    eng.autoOrders = true;
+    for (let i = 0; i < 900; i++) {
+      eng.step(0.05);
+    }
+    expect(eng.status).toBe('playing');
+    expect(eng.enemyCastleHp).toBeGreaterThan(eng.enemyCastleMaxHp * 0.35);
+    expect(eng.allyCastleHp).toBeGreaterThan(eng.allyCastleMaxHp * 0.35);
+  });
+
+  it('preserves high frontline durability during 6s melee clash (no instant melt)', () => {
+    const eng = new BattleEngine({ stageId: 1, faction: 'human', save: createDefaultSave(), rng: () => 0.5 });
+    eng.units = [];
+    eng.spawnRegiment('iron_infantry', 'ally', -1.2, 0, false);
+    eng.spawnRegiment('skeleton_guard', 'enemy', 1.2, 0, false);
+    for (let i = 0; i < 120; i++) {
+      eng.step(0.05);
+    }
+    const aliveAllies = eng.units.filter((u) => u.team === 'ally' && u.defId === 'iron_infantry' && !u.dead).length;
+    expect(aliveAllies).toBeGreaterThanOrEqual(6);
+  });
+
+  it('prevents arrow-rain tactical order from wiping out a fresh heavy frontline', () => {
+    const eng = new BattleEngine({ stageId: 1, faction: 'human', save: createDefaultSave(), rng: () => 0.25 });
+    eng.units = [];
+    for (let i = 0; i < 20; i++) {
+      const col = i % 8;
+      const row = Math.floor(i / 8);
+      eng.spawnUnitById('skeleton_guard', 'enemy', 10 + row * 1.75, (col - 3.5) * 2.05);
+    }
+    expect(eng.castMeteorStrike()).toBe(true);
+    for (let i = 0; i < 40; i++) {
+      eng.step(0.05);
+    }
+    const survivors = eng.units.filter((u) => u.team === 'enemy' && !u.dead).length;
+    expect(survivors).toBeGreaterThanOrEqual(8);
+  });
+
+  it('spreads batch regiments wide across Z and enforces strictly monotonic T1..T5 average squadPower', () => {
+    const eng = new BattleEngine({ stageId: 1, faction: 'human', save: createDefaultSave(), rng: () => 0.4 });
+    eng.units = [];
+    eng.gold = 5000;
+    eng.soul = 500;
+    eng.setBatchMode(2);
+    expect(eng.summonUnit('iron_infantry')).toBe(true);
+    const zs = eng.units.filter((u) => u.team === 'ally' && !u.dead).map((u) => u.z);
+    expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThanOrEqual(18);
+
+    const tierAvgs: number[] = [];
+    for (let t = 1; t <= 5; t++) {
+      const group = UNIT_LIST.filter((u) => u.tier === t);
+      const avg = group.reduce((s, d) => s + computeEffectiveUnitStats(d, 1, [], zeroMods).squadPower, 0) / group.length;
+      tierAvgs.push(avg);
+    }
+    expect(tierAvgs[0]).toBeLessThan(tierAvgs[1]);
+    expect(tierAvgs[1]).toBeLessThan(tierAvgs[2]);
+    expect(tierAvgs[2]).toBeLessThan(tierAvgs[3]);
+    expect(tierAvgs[3]).toBeLessThan(tierAvgs[4]);
   });
 });

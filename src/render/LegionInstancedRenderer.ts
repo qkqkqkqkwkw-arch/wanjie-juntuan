@@ -20,7 +20,7 @@ export function isInstancedLegionUnit(modelId: string): boolean {
   return !SKINNED_TITAN_MODELS.has(modelId);
 }
 
-const MAX_INST = 400;
+const MAX_INST = 560;
 const HAND_GRIP_Y = -0.47;
 const HAND_GRIP_Z = 0.22;
 const SLASH_DUR = 0.46;

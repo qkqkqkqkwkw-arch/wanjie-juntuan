@@ -84,7 +84,7 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
                 <div className="guide-badge" style={{ background: 'rgba(239, 68, 68, 0.16)', color: '#fca5a5' }}>🏰</div>
                 <div>
                   <strong>主堡血量与 360 同屏</strong>
-                  <p>112×29m 宽阔大战场，我方蓝堡 vs 敌方红堡；斜杠数字如 48/180 表示当前在场兵力/上限。</p>
+                  <p>144×44m 宽阔大战场，我方蓝堡 vs 敌方红堡；斜杠数字如 48/200 表示当前在场兵力/上限。</p>
                 </div>
               </div>
             </div>

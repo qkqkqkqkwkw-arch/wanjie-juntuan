@@ -217,12 +217,12 @@ export class BattleScene {
     this.sunLight.position.set(-38, 62, 48);
     this.sunLight.castShadow = this.quality !== 'low';
     this.sunLight.shadow.mapSize.set(2048, 2048);
-    this.sunLight.shadow.camera.left = -46;
-    this.sunLight.shadow.camera.right = 46;
-    this.sunLight.shadow.camera.top = 24;
-    this.sunLight.shadow.camera.bottom = -24;
+    this.sunLight.shadow.camera.left = -54;
+    this.sunLight.shadow.camera.right = 54;
+    this.sunLight.shadow.camera.top = 32;
+    this.sunLight.shadow.camera.bottom = -32;
     this.sunLight.shadow.camera.near = 6;
-    this.sunLight.shadow.camera.far = 185;
+    this.sunLight.shadow.camera.far = 210;
     this.sunLight.shadow.bias = -0.0004;
     this.sunLight.shadow.normalBias = 0.03;
     this.sunLight.target.position.set(0, 0, 0);
@@ -604,35 +604,35 @@ export class BattleScene {
       side: THREE.DoubleSide,
     });
 
-    // Wide fortified curtain wall spanning Z so 29m army hits an authentic castle front!
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(3.4, 5.4, 24.0), stoneMat);
-    wall.position.set(0, 2.7, 0);
+    // Wide fortified curtain wall spanning Z so 44m army hits an authentic grand fortress front!
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(3.4, 5.8, 42.0), stoneMat);
+    wall.position.set(0, 2.9, 0);
     wall.castShadow = true;
     wall.receiveShadow = true;
     g.add(wall);
 
     // Battlement crenelations along wall top
-    for (let z = -10.8; z <= 10.8; z += 2.4) {
+    for (let z = -19.2; z <= 19.2; z += 2.4) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.15, 1.25), stoneMat);
-      m.position.set(isAlly ? 1.2 : -1.2, 5.85, z);
+      m.position.set(isAlly ? 1.2 : -1.2, 6.25, z);
       m.castShadow = true;
       g.add(m);
     }
 
     // Grand dark arched gate facing the war-plain
     const gate = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 3.8, 5.6),
+      new THREE.BoxGeometry(1.1, 4.2, 6.6),
       new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.85, metalness: 0.35 }),
     );
-    gate.position.set(isAlly ? 1.35 : -1.35, 1.9, 0);
+    gate.position.set(isAlly ? 1.35 : -1.35, 2.1, 0);
     g.add(gate);
 
     // 4 flanking bastion towers with conical roofs & heraldic banners
     for (const [tz, txOff, h, r] of [
-      [-11.8, 0.2, 9.2, 2.6],
-      [11.8, 0.2, 9.2, 2.6],
-      [-5.2, -1.8, 10.6, 2.2],
-      [5.2, -1.8, 10.6, 2.2],
+      [-20.0, 0.2, 10.2, 2.8],
+      [20.0, 0.2, 10.2, 2.8],
+      [-8.8, -1.8, 11.4, 2.4],
+      [8.8, -1.8, 11.4, 2.4],
     ]) {
       const tw = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, h, 8), stoneMat);
       tw.position.set(isAlly ? txOff - 0.6 : -txOff + 0.6, h * 0.5, tz);
@@ -640,36 +640,36 @@ export class BattleScene {
       tw.receiveShadow = true;
       g.add(tw);
 
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(r * 1.18, 4.4, 8), trimMat);
-      roof.position.set(tw.position.x, h + 2.1, tz);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(r * 1.18, 4.8, 8), trimMat);
+      roof.position.set(tw.position.x, h + 2.3, tz);
       roof.castShadow = true;
       g.add(roof);
 
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.4, 6), goldMat);
-      spire.position.set(tw.position.x, h + 4.8, tz);
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.30, 1.5, 6), goldMat);
+      spire.position.set(tw.position.x, h + 5.2, tz);
       g.add(spire);
 
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.35), flagMat);
-      flag.position.set(tw.position.x + (isAlly ? 1.4 : -1.4), h + 4.1, tz);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.45), flagMat);
+      flag.position.set(tw.position.x + (isAlly ? 1.5 : -1.5), h + 4.4, tz);
       g.add(flag);
       this.epicFlags.push(flag);
     }
 
     // Towering Central Royal Keep / Dread Citadel
-    const keep = new THREE.Mesh(new THREE.BoxGeometry(6.8, 13.5, 8.8), stoneMat);
-    keep.position.set(isAlly ? -4.2 : 4.2, 6.75, 0);
+    const keep = new THREE.Mesh(new THREE.BoxGeometry(7.6, 15.2, 11.2), stoneMat);
+    keep.position.set(isAlly ? -4.4 : 4.4, 7.6, 0);
     keep.castShadow = true;
     keep.receiveShadow = true;
     g.add(keep);
 
-    const kRoof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 5.2, 4), trimMat);
-    kRoof.position.set(keep.position.x, 16.0, 0);
+    const kRoof = new THREE.Mesh(new THREE.ConeGeometry(6.8, 5.8, 4), trimMat);
+    kRoof.position.set(keep.position.x, 18.0, 0);
     kRoof.rotation.y = Math.PI / 4;
     kRoof.castShadow = true;
     g.add(kRoof);
 
-    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), goldMat);
-    orb.position.set(keep.position.x, 19.6, 0);
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(1.3, 0), goldMat);
+    orb.position.set(keep.position.x, 22.0, 0);
     g.add(orb);
 
     return g;
@@ -749,7 +749,7 @@ export class BattleScene {
       roughness: 0.94,
       metalness: 0.0,
     });
-    const valley = new THREE.Mesh(new THREE.PlaneGeometry(460, 360), valleyMat);
+    const valley = new THREE.Mesh(new THREE.PlaneGeometry(540, 420), valleyMat);
     valley.rotation.x = -Math.PI / 2;
     valley.position.y = 0.0;
     valley.receiveShadow = true;
@@ -764,7 +764,7 @@ export class BattleScene {
       roughness: 0.90,
       metalness: 0.02,
     });
-    const plain = new THREE.Mesh(new THREE.PlaneGeometry(148, 40), plainMat);
+    const plain = new THREE.Mesh(new THREE.PlaneGeometry(188, 58), plainMat);
     plain.rotation.x = -Math.PI / 2;
     plain.position.y = 0.015;
     plain.receiveShadow = true;
@@ -930,9 +930,9 @@ export class BattleScene {
       this.epicEnvGroup.add(grp);
     };
 
-    for (const zSide of [-17.8, 17.8]) {
+    for (const zSide of [-25.8, 25.8]) {
       const faceInward = zSide < 0 ? 1 : -1;
-      for (let bx = -48; bx <= 48; bx += 16) {
+      for (let bx = -64; bx <= 64; bx += 16) {
         const bxJit = bx + (prng() - 0.5) * 4.4;
         const bzJit = zSide + (prng() - 0.5) * 2.2;
 
@@ -989,7 +989,7 @@ export class BattleScene {
         }
 
         // Between braziers: rugged organic X-frame barricades (skip ~20% for natural breaks) & mossy shrubs
-        if (bx < 48) {
+        if (bx < 64) {
           if (prng() > 0.2) {
             addSiegeStakeCluster(bx + 8 + (prng() - 0.5) * 3.2, zSide + faceInward * 0.25 + (prng() - 0.5) * 1.6, faceInward);
           }
@@ -1041,8 +1041,8 @@ export class BattleScene {
     };
 
     for (let c = 0; c < 14; c++) {
-      const cx = -86 + prng() * 172;
-      const cz = -24 - prng() * 28;
+      const cx = -104 + prng() * 208;
+      const cz = -32 - prng() * 30;
       const count = 3 + Math.floor(prng() * 3);
       for (let k = 0; k < count; k++) {
         addPine(cx + (prng() - 0.5) * 9.5, cz + (prng() - 0.5) * 5.5, 4.2 + prng() * 4.0);
@@ -1064,8 +1064,8 @@ export class BattleScene {
       }
       smoothNonIndexedNormals(bGeo);
       const b = new THREE.Mesh(bGeo, rockMat);
-      const sx = -72 + prng() * 144;
-      const side = i % 3 === 0 ? 20.4 + prng() * 4.5 : -20.2 - prng() * 14;
+      const sx = -92 + prng() * 184;
+      const side = i % 3 === 0 ? 28.5 + prng() * 5.0 : -28.5 - prng() * 14;
       const syScale = 0.45 + prng() * 0.35;
       b.position.set(sx, r * syScale * 0.22 - 0.05, side);
       b.scale.set(1.2 + prng() * 0.6, syScale, 0.95 + prng() * 0.55);
@@ -1084,9 +1084,9 @@ export class BattleScene {
     const eDustCount = 85;
     const ePos = new Float32Array(eDustCount * 3);
     for (let i = 0; i < eDustCount; i++) {
-      ePos[i * 3] = (prng() - 0.5) * 124;
+      ePos[i * 3] = (prng() - 0.5) * 164;
       ePos[i * 3 + 1] = 0.8 + prng() * 12;
-      ePos[i * 3 + 2] = -18 + prng() * 36;
+      ePos[i * 3 + 2] = -26 + prng() * 52;
     }
     const eDustGeo = new THREE.BufferGeometry();
     eDustGeo.setAttribute('position', new THREE.BufferAttribute(ePos, 3));
@@ -1226,7 +1226,7 @@ export class BattleScene {
       roughness: 0.34,
       metalness: 0.46,
     });
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(142, 34.5), roadMat);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(182, 50.0), roadMat);
     road.rotation.x = -Math.PI / 2;
     road.position.y = 0.02;
     road.receiveShadow = true;
@@ -1234,19 +1234,19 @@ export class BattleScene {
 
     const curbMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.28, metalness: 0.8 });
     const railNeonMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#38bdf8').multiplyScalar(1.4), toneMapped: false });
-    for (const zOff of [-17.5, 17.5]) {
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(142, 0.48, 0.8), curbMat);
+    for (const zOff of [-25.2, 25.2]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(182, 0.48, 0.8), curbMat);
       curb.position.set(0, 0.05, zOff);
       curb.receiveShadow = true;
       this.scifiEnvGroup.add(curb);
 
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(142, 0.12, 0.18), railNeonMat);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(182, 0.12, 0.18), railNeonMat);
       rail.position.set(0, 0.35, zOff + (zOff < 0 ? 0.35 : -0.35));
       this.scifiEnvGroup.add(rail);
     }
 
     this.midReactorRing = new THREE.Mesh(
-      new THREE.RingGeometry(5.6, 6.25, 48),
+      new THREE.RingGeometry(7.5, 8.3, 48),
       new THREE.MeshBasicMaterial({
         color: new THREE.Color('#38bdf8').multiplyScalar(1.45),
         transparent: true,
@@ -1265,19 +1265,19 @@ export class BattleScene {
     const allyCrysMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#38bdf8').multiplyScalar(1.45), toneMapped: false });
     const enemyCrysMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#f43f5e').multiplyScalar(1.45), toneMapped: false });
     this.obeliskCrystals = [];
-    for (const tx of [-44, -26, -8, 8, 26, 44]) {
+    for (const tx of [-60, -40, -20, 0, 20, 40, 60]) {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.56, 2.2, 6), pylonMat);
-      base.position.set(tx, 1.1, -18.5);
+      base.position.set(tx, 1.1, -26.5);
       this.scifiEnvGroup.add(base);
-      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), tx < 0 ? allyCrysMat : enemyCrysMat);
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), tx <= 0 ? allyCrysMat : enemyCrysMat);
       crystal.scale.set(0.75, 1.5, 0.75);
-      crystal.position.set(tx, 3.25, -18.5);
+      crystal.position.set(tx, 3.25, -26.5);
       this.scifiEnvGroup.add(crystal);
       this.obeliskCrystals.push(crystal);
     }
 
     const farRidgeMat = new THREE.MeshStandardMaterial({ color: '#1e3a6e', roughness: 0.62, metalness: 0.34, emissive: '#0f2557', emissiveIntensity: 0.14 });
-    this.scifiEnvGroup.add(this.buildContinuousRidge(380, 44, -125, 36, 0.04, 0.11, 1.2, farRidgeMat));
+    this.scifiEnvGroup.add(this.buildContinuousRidge(420, 44, -125, 36, 0.04, 0.11, 1.2, farRidgeMat));
 
     const monoBodyMat = new THREE.MeshStandardMaterial({ color: '#93c5fd', metalness: 0.78, roughness: 0.22, emissive: '#0284c7', emissiveIntensity: 0.42 });
     this.monoliths = [];
@@ -1285,7 +1285,7 @@ export class BattleScene {
     for (let i = 0; i < 12; i++) {
       const m = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), monoBodyMat);
       m.scale.set(0.75, 3.2 + prng() * 2.5, 0.75);
-      m.position.set(-90 + (i / 11) * 180, 6.5 + prng() * 8.0, -34 - prng() * 34);
+      m.position.set(-110 + (i / 11) * 220, 6.5 + prng() * 8.0, -42 - prng() * 34);
       this.scifiEnvGroup.add(m);
       this.monoliths.push(m);
     }
@@ -1294,9 +1294,9 @@ export class BattleScene {
     const positions = new Float32Array(dustCount * 3);
     const speeds = new Float32Array(dustCount);
     for (let i = 0; i < dustCount; i++) {
-      positions[i * 3] = (prng() - 0.5) * 130;
+      positions[i * 3] = (prng() - 0.5) * 164;
       positions[i * 3 + 1] = 0.8 + prng() * 14;
-      positions[i * 3 + 2] = -20 + prng() * 40;
+      positions[i * 3 + 2] = -28 + prng() * 56;
       speeds[i] = 0.4 + prng() * 0.7;
     }
     const dustGeo = new THREE.BufferGeometry();
@@ -1436,7 +1436,7 @@ export class BattleScene {
         const dx = e.offsetX - this.pointerDownX;
         if (Math.abs(dx) > 6) this.pointerMoved = true;
         this.pointerDownX = e.offsetX;
-        this.manualPanX = Math.max(-48, Math.min(48, this.manualPanX - dx * 0.11));
+        this.manualPanX = Math.max(-64, Math.min(64, this.manualPanX - dx * 0.11));
         this.markDirty(2);
       }
     });
@@ -1611,7 +1611,7 @@ export class BattleScene {
           arr[i * 3] += simDt * sp * 0.4;
           arr[i * 3 + 1] += simDt * sp * 0.6;
           if (arr[i * 3 + 1] > 14.5) arr[i * 3 + 1] = 0.8;
-          if (arr[i * 3] > 65) arr[i * 3] = -65;
+          if (arr[i * 3] > 82) arr[i * 3] = -82;
         }
         attr.needsUpdate = true;
       }
@@ -1657,16 +1657,16 @@ export class BattleScene {
     if (alive.length > 0) {
       const allyMax = alive.filter((u) => u.team === 'ally').reduce((m, u) => Math.max(m, u.x), ALLY_CASTLE_X + 10);
       const enemyMin = alive.filter((u) => u.team === 'enemy').reduce((m, u) => Math.min(m, u.x), ENEMY_CASTLE_X - 10);
-      frontMid = Math.max(-42, Math.min(42, (allyMax + enemyMin) * 0.5));
+      frontMid = Math.max(-56, Math.min(56, (allyMax + enemyMin) * 0.5));
     }
 
     let targetX = 0;
     if (this.cameraMode === 'follow') {
-      targetX = Math.max(-44, Math.min(44, frontMid + this.manualPanX));
+      targetX = Math.max(-58, Math.min(58, frontMid + this.manualPanX));
     } else if (this.cameraMode === 'hero') {
-      targetX = Math.max(-36, Math.min(36, frontMid * 0.45 + this.manualPanX));
+      targetX = Math.max(-48, Math.min(48, frontMid * 0.45 + this.manualPanX));
     } else {
-      targetX = Math.max(-42, Math.min(42, frontMid * 0.65 + this.manualPanX));
+      targetX = Math.max(-56, Math.min(56, frontMid * 0.65 + this.manualPanX));
     }
     if (dt === 0) {
       this.currentFocusX = targetX;
@@ -1679,23 +1679,23 @@ export class BattleScene {
     let baseDist: number;
     let lookY: number;
     if (this.cameraMode === 'overview') {
-      // Classic 42° Total-War oblique overview showing full 29m depth + massive horizontal span
-      const desiredSpan = isPortrait ? 54 : 74;
-      slant = Math.max(38, Math.min(68, desiredSpan / (2 * tanHalf * aspect)));
-      baseHeight = slant * 0.67;
-      baseDist = slant * 0.74;
+      // Classic 42° Total-War oblique overview showing sweeping 44m depth + massive horizontal span
+      const desiredSpan = isPortrait ? 64 : 88;
+      slant = Math.max(46, Math.min(82, desiredSpan / (2 * tanHalf * aspect)));
+      baseHeight = slant * 0.66;
+      baseDist = slant * 0.75;
       lookY = 1.2;
     } else if (this.cameraMode === 'follow') {
       // Closer 33° heroic charge angle
-      const desiredSpan = isPortrait ? 32 : 40;
-      slant = Math.max(22, Math.min(44, desiredSpan / (2 * tanHalf * aspect)));
+      const desiredSpan = isPortrait ? 34 : 44;
+      slant = Math.max(24, Math.min(48, desiredSpan / (2 * tanHalf * aspect)));
       baseHeight = slant * 0.54;
       baseDist = slant * 0.84;
       lookY = 1.4;
     } else {
       // High 55° strategic bird's-eye view
-      const desiredSpan = isPortrait ? 68 : 98;
-      slant = Math.max(48, Math.min(82, desiredSpan / (2 * tanHalf * aspect)));
+      const desiredSpan = isPortrait ? 80 : 116;
+      slant = Math.max(58, Math.min(96, desiredSpan / (2 * tanHalf * aspect)));
       baseHeight = slant * 0.82;
       baseDist = slant * 0.57;
       lookY = 0.8;

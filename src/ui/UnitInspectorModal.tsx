@@ -49,8 +49,9 @@ export const UnitInspectorModal: React.FC<UnitInspectorModalProps> = ({
               <strong style={{ fontSize: 16, color: def.accentColor }}>
                 {def.name} ★{star}
               </strong>
-              <div style={{ fontSize: 11, color: '#cbd5e1' }}>
-                T{def.tier} · {DAMAGE_TYPE_LABELS[def.damageType]}伤 · {ARMOR_TYPE_LABELS[def.armorType]} · 每次召唤 {eff.squadCount} 名 · CD {def.cooldown}s
+              <div style={{ fontSize: 11, color: '#cbd5e1', display: 'flex', flexWrap: 'wrap', gap: '0 4px' }}>
+                <span>T{def.tier} · {DAMAGE_TYPE_LABELS[def.damageType]}伤 · {ARMOR_TYPE_LABELS[def.armorType]} · 每次召唤 {eff.squadCount} 名 · CD {def.cooldown}s</span>
+                <span style={{ whiteSpace: 'nowrap', color: '#fde047', fontWeight: 600 }}>· 方阵战力 {eff.squadPower}</span>
               </div>
             </div>
           </div>

@@ -67,7 +67,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       <div className="title-hero">
         <div className="title-kicker">45° 史诗大战场 · 360人同屏军团冲锋</div>
         <h1 className="title-main">万界军团：纪元对推</h1>
-        <p className="title-sub">112×29m 宽阔战场 · 批量整编方阵 · 骑兵挑飞箭雨 · 双主题自由切换</p>
+        <p className="title-sub">144×44m 宽阔战场 · 批量整编方阵 · 骑兵挑飞箭雨 · 双主题自由切换</p>
       </div>
 
       <div className="section-label">

@@ -137,7 +137,7 @@ export function computeEffectiveUnitStats(
   starLevel: number,
   runes: RuneItem[],
   mods: GlobalRunMods,
-): { stats: UnitStats; traits: TraitId[]; squadCount: number; dps: number; ehpPhys: number; ehpMagic: number } {
+): { stats: UnitStats; traits: TraitId[]; squadCount: number; dps: number; ehpPhys: number; ehpMagic: number; squadPower: number } {
   const starHpMult = 1 + (starLevel - 1) * 0.24;
   const starAtkMult = 1 + (starLevel - 1) * 0.22;
   const starArmorAdd = (starLevel - 1) * 6;
@@ -187,8 +187,10 @@ export function computeEffectiveUnitStats(
   const ehpPhys = Math.round(stats.maxHp / calcArmorMultiplier(stats.armor));
   const ehpMagic = Math.round(stats.maxHp / calcMagicResMultiplier(stats.magicRes));
   const squadCount = def.isMythic ? def.squadCount : def.squadCount + (def.tier <= 2 ? mods.squadBonus : 0);
+  const avgEhp = (ehpPhys + ehpMagic) * 0.5;
+  const squadPower = Math.round(squadCount * (avgEhp * 0.12 + dps * 2.2) * (1 + traits.length * 0.08));
 
-  return { stats, traits, squadCount, dps, ehpPhys, ehpMagic };
+  return { stats, traits, squadCount, dps, ehpPhys, ehpMagic, squadPower };
 }
 
 export function calcUpgradeCost(def: UnitDefinition, currentStar: number): { gold: number; soul: number } {

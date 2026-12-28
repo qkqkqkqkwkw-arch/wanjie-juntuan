@@ -64,7 +64,7 @@ export function applyFrostSlow(target: UnitInstance): void {
 /** Apply dragon breath burn DoT */
 export function applyDragonBurn(target: UnitInstance, sourceTeam: UnitInstance['team']): void {
   target.buffs.burnTimer = 3.0;
-  target.buffs.burnDps = Math.min(80, Math.max(target.buffs.burnDps, target.maxHp * 0.035));
+  target.buffs.burnDps = Math.min(140, Math.max(target.buffs.burnDps, target.maxHp * 0.03));
   target.buffs.burnSourceTeam = sourceTeam;
 }
 
