@@ -1,7 +1,9 @@
 import {
+  BannerOwner,
   BatchMode,
   BattleEvent,
   BattleSnapshot,
+  DeployLane,
   DropType,
   EraChoiceCard,
   FactionId,
@@ -10,6 +12,7 @@ import {
   PersistentSave,
   RuneItem,
   StageDefinition,
+  SynergyBadge,
   Team,
   UnitDefinition,
   UnitInstance,
@@ -71,6 +74,7 @@ export class BattleEngine {
   public soul = 16;
   public cores = 0;
   public kills = 0;
+  public unitsLost = 0;
   public score = 0;
   public earnedEssence = 0;
   public totalFusionsThisRun = 0;
@@ -81,6 +85,24 @@ export class BattleEngine {
   public allyCastleMaxHp = 36000;
   public enemyCastleHp = 35000;
   public enemyCastleMaxHp = 35000;
+  public allyFortressShieldTimer = 0;
+  public enemyFortressShieldTimer = 0;
+  private allyLastStandUsed = false;
+  private enemyLastStandUsed = false;
+
+  // Midfield Strategic War-Banner Stronghold (-100 = enemy, +100 = ally)
+  public bannerControl = 0;
+  public bannerOwner: BannerOwner = 'neutral';
+  public midfieldHoldSec = 0;
+  public deployLane: DeployLane = 'all';
+  public activeSynergies: SynergyBadge[] = [];
+  private synAtkMult = 1.0;
+  private synArmorBonus = 0;
+  private synCritBonus = 0;
+  private synSpeedMult = 1.0;
+  private synDrMult = 1.0;
+  private synAsMult = 1.0;
+  private synDropBonus = 0;
 
   public batchMode: BatchMode = 1;
   public chargeOrderCooldown = 0;
@@ -103,6 +125,8 @@ export class BattleEngine {
   private bossAlertTimer = 0;
   private endlessWaveTimer = 4;
   private enemyReinforceTimer = 7.5;
+  private battleEventTimer = 26;
+  private battleEventSeq = 0;
   private passiveGoldTimer = 0;
   private autoSpawnTimer = 0;
   private allyTurretCd = 0.8;
@@ -202,7 +226,13 @@ export class BattleEngine {
     this.enemyCastleHp = this.stage.enemyCastleHp;
     this.gold = 220 + startGoldBonus;
     this.soul = opts.faction === 'mixed' || this.era >= 3 ? 28 : 16;
-    this.loadout = [...race.starterUnits];
+
+    const savedDeck = opts.save.customDecks?.[opts.faction];
+    if (savedDeck && savedDeck.length === 8 && savedDeck.every((id) => Boolean(UNIT_MAP[id]))) {
+      this.loadout = [...savedDeck];
+    } else {
+      this.loadout = [...race.starterUnits];
+    }
 
     for (const id of Object.keys(UNIT_MAP)) {
       this.unitLevels[id] = 1;
@@ -235,6 +265,10 @@ export class BattleEngine {
 
   public setBatchMode(mode: BatchMode): void {
     this.batchMode = mode;
+  }
+
+  public setDeployLane(lane: DeployLane): void {
+    this.deployLane = lane;
   }
 
   /** Direct Era unlock: T1..T5 all unlock automatically by Era — zero fusion grind! */
@@ -321,11 +355,18 @@ export class BattleEngine {
     }
 
     let totalSpawned = 0;
-    const laneOffsets = [0, -11.5, 11.5, -17.5, 17.5, -5.8, 5.8];
+    const laneOffsets =
+      this.deployLane === 'north'
+        ? [-15.5, -12.0, -18.0, -10.5]
+        : this.deployLane === 'mid'
+          ? [0, -4.5, 4.5, 0]
+          : this.deployLane === 'south'
+            ? [15.5, 12.0, 18.0, 10.5]
+            : [0, -11.5, 11.5, -17.5, 17.5, -5.8, 5.8];
     for (let b = 0; b < batchCount; b++) {
       if (this.countAlive('ally') >= ALLY_UNIT_CAP) break;
       const laneIdx = (this.laneCursor + b) % laneOffsets.length;
-      const centerZ = laneOffsets[laneIdx] + (this.rng() - 0.5) * 1.6;
+      const centerZ = laneOffsets[laneIdx] + (this.rng() - 0.5) * 1.4;
       const spawnX = ALLY_CASTLE_X + 5.5 + b * 2.4;
       const spawned = this.spawnRegiment(defId, 'ally', spawnX, centerZ, def.isMythic ?? false);
       totalSpawned += spawned.length;
@@ -333,8 +374,8 @@ export class BattleEngine {
     this.laneCursor = (this.laneCursor + batchCount) % laneOffsets.length;
 
     if (totalSpawned === 0) return false;
-    this.events.push({ kind: 'shockwave', x: ALLY_CASTLE_X + 5.5, z: 0, color: def.isMythic ? '#fde047' : '#38bdf8', radius: totalSpawned >= 15 ? 6.5 : 3.4 });
-    this.events.push({ kind: 'sfx', sound: totalSpawned >= 15 ? 'horn' : def.isMythic ? 'mythic' : 'spawn' });
+    this.events.push({ kind: 'shockwave', x: ALLY_CASTLE_X + 5.5, z: laneOffsets[0], color: def.isMythic ? '#fde047' : '#38bdf8', radius: totalSpawned >= 15 ? 6.5 : 3.4 });
+    this.events.push({ kind: 'sfx', x: ALLY_CASTLE_X + 5.5, sound: totalSpawned >= 15 ? 'horn' : def.isMythic ? 'mythic' : 'spawn' });
     return true;
   }
 
@@ -414,7 +455,7 @@ export class BattleEngine {
     this.events.push({ kind: 'spawn', unitUid: unit.uid, defId: unit.defId, team, isMythic: unit.isMythic, isElite: unit.isElite });
     if (isBoss) {
       this.events.push({ kind: 'pillar', x: unit.x, z: unit.z, color: '#ef4444', radius: 3.2 });
-      this.events.push({ kind: 'sfx', sound: 'boss' });
+      this.events.push({ kind: 'sfx', x: unit.x, sound: 'boss' });
       this.bossAlert = `敌军统帅降临：${def.name}`;
       this.bossAlertTimer = 4.2;
     }
@@ -453,6 +494,7 @@ export class BattleEngine {
       name: isElite ? `精英·${def.name}` : isBoss ? `首领·${def.name}` : def.name,
       team,
       role: def.role,
+      combatTag: def.combatTag,
       damageType: def.damageType,
       armorType: def.armorType,
       x,
@@ -857,13 +899,16 @@ export class BattleEngine {
     this.passiveGoldTimer += dt;
     if (this.passiveGoldTimer >= 1.0) {
       this.passiveGoldTimer -= 1.0;
-      const dripGold = Math.round((18 + this.era * 7) * (1 + this.mods.goldGainPct));
-      const dripSoul = this.era >= 2 ? 2 + this.era : 1;
+      const bannerMult = this.bannerOwner === 'ally' ? 1.22 : 1.0;
+      const dripGold = Math.round((18 + this.era * 7) * (1 + this.mods.goldGainPct) * bannerMult);
+      const dripSoul = Math.round((this.era >= 2 ? 2 + this.era : 1) * bannerMult);
       this.gold += dripGold;
       this.soul += dripSoul;
     }
 
-    // Active order timers & cooldowns
+    // Active order & fortress shield timers & cooldowns
+    if (this.allyFortressShieldTimer > 0) this.allyFortressShieldTimer = Math.max(0, this.allyFortressShieldTimer - dt);
+    if (this.enemyFortressShieldTimer > 0) this.enemyFortressShieldTimer = Math.max(0, this.enemyFortressShieldTimer - dt);
     if (this.chargeOrderActiveTimer > 0) this.chargeOrderActiveTimer = Math.max(0, this.chargeOrderActiveTimer - dt);
     if (this.shieldWallActiveTimer > 0) this.shieldWallActiveTimer = Math.max(0, this.shieldWallActiveTimer - dt);
     if (this.chargeOrderCooldown > 0) this.chargeOrderCooldown = Math.max(0, this.chargeOrderCooldown - dt);
@@ -927,11 +972,14 @@ export class BattleEngine {
       this.runAutoCommander(dt);
     }
 
+    this.updateMidfieldBanner(dt);
+    this.updateDynamicEvents(dt);
     this.updateWaves(dt);
     this.updateAuras();
     this.updateUnits(dt);
     this.updateCastleTurrets(dt);
     this.checkEnemyGarrison();
+    this.checkFortressLastStand();
 
     for (const drop of this.drops) {
       if (drop.collected) continue;
@@ -1115,6 +1163,7 @@ export class BattleEngine {
   private handleEndlessCitadelBreak(): void {
     this.endlessRound += 1;
     this.enemyGarrisonThresholds.clear();
+    this.enemyLastStandUsed = false;
     this.enemyCastleMaxHp = Math.round(this.stage.enemyCastleHp * (1 + this.endlessRound * 0.65));
     this.enemyCastleHp = this.enemyCastleMaxHp;
     const rewardGold = 480 + this.endlessRound * 180;
@@ -1202,19 +1251,152 @@ export class BattleEngine {
     }
   }
 
+  private updateMidfieldBanner(dt: number): void {
+    let allyMid = 0;
+    let enemyMid = 0;
+    for (const u of this.units) {
+      if (u.dead || Math.abs(u.x) > 14) continue;
+      const w = (UNIT_MAP[u.defId]?.tier ?? 1) + (u.isBoss ? 2 : u.isElite ? 1 : 0);
+      if (u.team === 'ally') allyMid += w;
+      else enemyMid += w;
+    }
+    const diff = allyMid - enemyMid;
+    if (diff !== 0) {
+      const rate = Math.max(-16, Math.min(16, diff * 2.2));
+      this.bannerControl = Math.max(-100, Math.min(100, this.bannerControl + rate * dt));
+    }
+
+    const prevOwner = this.bannerOwner;
+    if (this.bannerControl >= 55) this.bannerOwner = 'ally';
+    else if (this.bannerControl <= -55) this.bannerOwner = 'enemy';
+    else if (Math.abs(this.bannerControl) <= 10) this.bannerOwner = 'neutral';
+
+    if (this.bannerOwner !== prevOwner && this.bannerOwner !== 'neutral') {
+      this.events.push({ kind: 'shockwave', x: 0, z: 0, color: this.bannerOwner === 'ally' ? '#38bdf8' : '#f43f5e', radius: 11 });
+      this.events.push({ kind: 'sfx', x: 0, sound: 'horn' });
+      this.streakBanner = this.bannerOwner === 'ally'
+        ? '🚩 夺取中军战旗！经济+22% · 士气攻击+12%'
+        : '⚠ 敌军夺取中军战旗！速派兵争夺！';
+      this.streakTimer = 2.6;
+    }
+    if (this.bannerOwner === 'ally') {
+      this.midfieldHoldSec += dt;
+    }
+  }
+
+  private updateDynamicEvents(dt: number): void {
+    this.battleEventTimer -= dt;
+    if (this.battleEventTimer > 0) return;
+    this.battleEventTimer = 34;
+    this.battleEventSeq += 1;
+    if (this.countAlive('enemy') >= ENEMY_UNIT_CAP - 10) return;
+
+    if (this.battleEventSeq % 2 === 1) {
+      // Odd cycle: Contested Treasure Warden in midfield!
+      const wardenId = this.stage.enemyFaction === 'abyss' ? 'plague_ooze' : 'horned_mammoth';
+      const warden = this.spawnUnitById(wardenId, 'enemy', 16, (this.rng() - 0.5) * 6, false, true, 1.0 + this.stage.id * 0.12, true);
+      if (warden) {
+        warden.name = `军资巨兽·${warden.name}`;
+        warden.bountyGold = 180 + this.era * 20;
+        warden.bountySoul = 22 + this.era * 4;
+        this.bossAlert = '💰 中路军资巨兽现身！击杀爆巨额赏金与符文！';
+        this.bossAlertTimer = 3.8;
+        this.events.push({ kind: 'pillar', x: warden.x, z: warden.z, color: '#facc15', radius: 3.6 });
+        this.events.push({ kind: 'sfx', x: warden.x, sound: 'horn' });
+      }
+    } else {
+      // Even cycle: Flank Raid Warning on North or South Wing!
+      const isNorth = this.rng() < 0.5;
+      const raidZ = isNorth ? -15.5 : 15.5;
+      const raidId =
+        this.stage.enemyFaction === 'human'
+          ? 'royal_cavalry'
+          : this.stage.enemyFaction === 'beast'
+            ? 'raptor_pack'
+            : 'shadow_assassin';
+      const count = this.stage.id === 1 ? 3 : Math.min(6, 3 + Math.floor(this.stage.id * 0.6));
+      for (let i = 0; i < count; i++) {
+        this.spawnUnitById(raidId, 'enemy', ENEMY_CASTLE_X - 6.0 - i * 1.3, raidZ + (i % 2 === 0 ? -1.4 : 1.4), false, i === 0 && this.stage.id >= 3, 1.0 + this.timeSec * 0.0018, i === 0);
+      }
+      this.bossAlert = isNorth ? '🚨 北翼敌军奇袭！可切【北翼】拦截！' : '🚨 南翼敌军奇袭！可切【南翼】拦截！';
+      this.bossAlertTimer = 3.6;
+      this.events.push({ kind: 'sfx', x: ENEMY_CASTLE_X - 8, sound: 'boss' });
+    }
+  }
+
+  private checkFortressLastStand(): void {
+    if (this.allyCastleMaxHp > 0 && !this.allyLastStandUsed && this.allyCastleHp > 200 && this.allyCastleHp / this.allyCastleMaxHp <= 0.42) {
+      this.allyLastStandUsed = true;
+      this.allyFortressShieldTimer = 4.5;
+      this.allyCastleHp = Math.min(this.allyCastleMaxHp, Math.round(this.allyCastleHp + this.allyCastleMaxHp * 0.08));
+      for (const u of this.units) {
+        if (!u.dead && u.team === 'enemy' && u.x <= ALLY_CASTLE_X + 18) {
+          u.x = Math.min(ENEMY_CASTLE_X - 2, u.x + 8.5);
+          u.vy = 4.2;
+          u.vx = 5.5;
+          u.isAirborneKnockback = !u.traits.includes('behemoth_unstoppable') && !u.traits.includes('airborne');
+        }
+      }
+      for (let i = 0; i < 3; i++) {
+        this.spawnUnitById('paladin', 'ally', ALLY_CASTLE_X + 5.5, (i - 1) * 5.2, false, true, 1.0, i === 1);
+      }
+      for (let i = 0; i < 6; i++) {
+        this.spawnUnitById('pike_phalanx', 'ally', ALLY_CASTLE_X + 8.5, (i - 2.5) * 3.2, false, false, 1.0, false);
+      }
+      this.events.push({ kind: 'shockwave', x: ALLY_CASTLE_X + 5, z: 0, color: '#38bdf8', radius: 13 });
+      this.events.push({ kind: 'pillar', x: ALLY_CASTLE_X + 5, z: 0, color: '#fde047', radius: 5.2 });
+      this.events.push({ kind: 'shake', intensity: 0.65 });
+      this.events.push({ kind: 'sfx', x: ALLY_CASTLE_X + 4, sound: 'horn' });
+      this.streakBanner = '🔥 圣城绝境反击！护城圣盾开启，禁卫军免费驰援！';
+      this.streakTimer = 3.8;
+    }
+
+    if (this.enemyCastleMaxHp > 0 && !this.enemyLastStandUsed && this.enemyCastleHp > 200 && this.enemyCastleHp / this.enemyCastleMaxHp <= 0.42) {
+      this.enemyLastStandUsed = true;
+      this.enemyFortressShieldTimer = 4.0;
+      for (const u of this.units) {
+        if (!u.dead && u.team === 'ally' && u.x >= ENEMY_CASTLE_X - 18) {
+          u.x = Math.max(ALLY_CASTLE_X + 2, u.x - 8.5);
+          u.vy = 4.2;
+          u.vx = -5.5;
+          u.isAirborneKnockback = !u.traits.includes('behemoth_unstoppable') && !u.traits.includes('airborne');
+        }
+      }
+      const guardId = this.stage.enemyFaction === 'human' ? 'paladin' : this.stage.enemyFaction === 'beast' ? 'horned_mammoth' : 'blood_reaper';
+      const guardCount = this.stage.id === 1 ? 4 : Math.min(8, 3 + this.stage.id);
+      for (let i = 0; i < guardCount; i++) {
+        this.spawnUnitById(guardId, 'enemy', ENEMY_CASTLE_X - 5.5, (i - (guardCount - 1) * 0.5) * 3.4, false, i === 0 && this.stage.id >= 2, 1.0, i === 0);
+      }
+      this.events.push({ kind: 'shockwave', x: ENEMY_CASTLE_X - 5, z: 0, color: '#f43f5e', radius: 13 });
+      this.events.push({ kind: 'shake', intensity: 0.6 });
+      this.events.push({ kind: 'sfx', x: ENEMY_CASTLE_X - 4, sound: 'boss' });
+      this.bossAlert = '⚡ 敌堡破釜沉舟！护城结界开启，禁卫死士反扑！';
+      this.bossAlertTimer = 3.8;
+    }
+  }
+
   private updateWaves(dt: number): void {
     const enemyCount = this.countAlive('enemy');
     if (enemyCount >= ENEMY_UNIT_CAP - 4) return;
 
     if (this.stage.isEndless) {
-      this.endlessWaveTimer -= dt;
+      this.endlessWaveTimer -= dt * (this.bannerOwner === 'enemy' ? 1.12 : 1.0);
       if (this.endlessWaveTimer <= 0) {
         this.waveIndex += 1;
         this.waveLabel = `无尽第 ${this.waveIndex} 波`;
         this.endlessWaveTimer = Math.max(10.0, 15 - this.waveIndex * 0.25);
         const scale = 1 + (this.waveIndex - 1) * 0.14;
-        const pool = ['skeleton_guard', 'berserker_orc', 'iron_infantry', 'skeleton_archer', 'longbow_ranger', 'abyss_spider', 'war_bull', 'wolf_rider', 'paladin', 'demon_bull', 'royal_cavalry', 'necromancer', 'hell_knight', 'archmage', 'armored_triceratops', 'holy_dragon', 'abyss_dragon', 'ancient_behemoth'];
-        const maxTierIdx = Math.min(pool.length, 5 + this.waveIndex * 2);
+        const pool = [
+          'skeleton_guard', 'pike_phalanx', 'raptor_pack', 'shadow_assassin',
+          'skeleton_archer', 'heavy_crossbow', 'javelin_hunter', 'siege_hammer',
+          'plague_ooze', 'blood_reaper', 'horned_mammoth', 'abyss_spider',
+          'war_bull', 'wolf_rider', 'paladin', 'demon_bull', 'royal_cavalry',
+          'raptor_rider_unit', 'flame_shaman', 'plague_alchemist', 'dread_gargoyle',
+          'necromancer', 'hell_knight', 'archmage', 'battle_cleric',
+          'pegasus_lancer', 'thunder_wasp', 'imperial_walker', 'frost_wyrm',
+          'armored_triceratops', 'holy_dragon', 'abyss_dragon', 'ancient_behemoth',
+        ];
+        const maxTierIdx = Math.min(pool.length, 6 + this.waveIndex * 2);
         const picks = Math.min(4, 2 + Math.floor(this.waveIndex / 3));
         for (let p = 0; p < picks; p++) {
           const id = pool[Math.floor(this.rng() * maxTierIdx)];
@@ -1230,7 +1412,7 @@ export class BattleEngine {
           }
         }
         if (this.waveIndex % 4 === 0) {
-          const bosses = ['holy_arbiter', 'hell_charger', 'primal_behemoth_king', 'calamity_dragon', 'eternal_lich_king'];
+          const bosses = ['holy_arbiter', 'seraph_valkyrie', 'golden_colossus', 'hell_charger', 'mammoth_warlord', 'venom_queen', 'reaper_sovereign', 'primal_behemoth_king', 'calamity_dragon', 'glacial_chronodragon', 'eternal_lich_king'];
           const bid = bosses[Math.floor((this.waveIndex / 4 - 1) % bosses.length)];
           this.spawnUnitById(bid, 'enemy', ENEMY_CASTLE_X - 5.8, 0, true, false, scale * 0.9, true);
         }
@@ -1263,7 +1445,7 @@ export class BattleEngine {
     }
 
     // Active enemy frontline counter-pressure so players cannot steamroll after clearing one wave
-    this.enemyReinforceTimer -= dt;
+    this.enemyReinforceTimer -= dt * (this.bannerOwner === 'enemy' ? 1.12 : 1.0);
     if (this.enemyReinforceTimer <= 0) {
       this.enemyReinforceTimer = Math.max(6.0, 9.0 - this.stage.id * 0.55);
       let allyFrontX = -Infinity;
@@ -1278,16 +1460,16 @@ export class BattleEngine {
       if (needCounter && this.countAlive('enemy') < ENEMY_UNIT_CAP - 12) {
         const frontPool =
           this.stage.enemyFaction === 'human'
-            ? ['iron_infantry', 'paladin', 'royal_cavalry']
+            ? ['iron_infantry', 'pike_phalanx', 'siege_hammer', 'paladin', 'royal_cavalry']
             : this.stage.enemyFaction === 'beast'
-              ? ['berserker_orc', 'war_bull', 'demon_bull']
-              : ['skeleton_guard', 'abyss_spider', 'hell_knight'];
+              ? ['berserker_orc', 'raptor_pack', 'horned_mammoth', 'war_bull', 'demon_bull']
+              : ['skeleton_guard', 'plague_ooze', 'blood_reaper', 'abyss_spider', 'hell_knight'];
         const backPool =
           this.stage.enemyFaction === 'human'
-            ? ['longbow_ranger', 'archmage']
+            ? ['longbow_ranger', 'heavy_crossbow', 'archmage', 'battle_cleric']
             : this.stage.enemyFaction === 'beast'
-              ? ['wolf_rider', 'berserker_orc']
-              : ['skeleton_archer', 'necromancer'];
+              ? ['javelin_hunter', 'flame_shaman', 'raptor_rider_unit']
+              : ['skeleton_archer', 'plague_alchemist', 'dread_gargoyle', 'necromancer'];
         const waveScale = 1 + this.timeSec * 0.0022;
         const flankChoices = [-13, 0, 13];
         const laneZ = allyFrontX > 20
@@ -1323,21 +1505,71 @@ export class BattleEngine {
       if (this.endlessWaveTimer <= 0) {
         this.endlessWaveTimer = this.stage.waveInterval;
         const pool = this.stage.enemyFaction === 'human'
-          ? ['iron_infantry', 'longbow_ranger', 'paladin', 'royal_cavalry']
+          ? ['iron_infantry', 'pike_phalanx', 'heavy_crossbow', 'paladin', 'royal_cavalry']
           : this.stage.enemyFaction === 'beast'
-            ? ['berserker_orc', 'war_bull', 'wolf_rider', 'demon_bull']
-            : ['skeleton_guard', 'skeleton_archer', 'abyss_spider', 'necromancer', 'hell_knight'];
+            ? ['berserker_orc', 'raptor_pack', 'horned_mammoth', 'wolf_rider', 'demon_bull']
+            : ['skeleton_guard', 'skeleton_archer', 'blood_reaper', 'abyss_spider', 'necromancer', 'hell_knight'];
         const pick = pool[Math.floor(this.rng() * pool.length)];
         this.spawnRegiment(pick, 'enemy', ENEMY_CASTLE_X - 4.5, (this.rng() - 0.5) * 26);
       }
     }
   }
 
+  private computeActiveSynergies(): void {
+    let meleeTank = 0;
+    let backline = 0;
+    let cavalry = 0;
+    let air = 0;
+    let heavy = 0;
+    const factions = new Set<string>();
+    for (const u of this.units) {
+      if (u.dead || u.team !== 'ally') continue;
+      if (u.role === 'tank' || u.role === 'melee') meleeTank++;
+      if (u.role === 'ranged' || u.role === 'mage' || u.role === 'support') backline++;
+      if (u.role === 'cavalry') cavalry++;
+      if (u.role === 'air' || u.traits.includes('airborne')) air++;
+      if (u.armorType === 'heavy' || u.armorType === 'behemoth') heavy++;
+      const f = UNIT_MAP[u.defId]?.faction;
+      if (f) factions.add(f);
+    }
+
+    const badges: SynergyBadge[] = [];
+    this.synAtkMult = 1.0;
+    this.synArmorBonus = 0;
+    this.synCritBonus = 0;
+    this.synSpeedMult = 1.0;
+    this.synDrMult = 1.0;
+    this.synAsMult = 1.0;
+    this.synDropBonus = 0;
+
+    if (meleeTank >= 4 && backline >= 3 && cavalry >= 2) {
+      this.synAtkMult *= 1.12;
+      this.synArmorBonus += 10;
+      badges.push({ id: 'combined_arms', name: '步弓骑协同', bonusText: '+12%攻/+10甲', color: '#38bdf8' });
+    }
+    if (air >= 3) {
+      this.synCritBonus += 0.10;
+      this.synSpeedMult *= 1.10;
+      badges.push({ id: 'air_supremacy', name: '制空霸权', bonusText: '+10%暴/+10%速', color: '#7dd3fc' });
+    }
+    if (heavy >= 6) {
+      this.synDrMult *= 0.88;
+      badges.push({ id: 'iron_juggernaut', name: '重装铁流', bonusText: '减伤12%', color: '#f59e0b' });
+    }
+    if (factions.size >= 3) {
+      this.synAsMult *= 1.14;
+      this.synDropBonus += 0.20;
+      badges.push({ id: 'multiverse_pact', name: '万界同盟', bonusText: '+14%攻速/+20%掉', color: '#c084fc' });
+    }
+    this.activeSynergies = badges;
+  }
+
   private updateAuras(): void {
+    this.computeActiveSynergies();
     const leaders: UnitInstance[] = [];
     for (const u of this.units) {
       u.auraAtkSpeedBonus = 0;
-      u.auraArmorBonus = 0;
+      u.auraArmorBonus = u.team === 'ally' ? this.synArmorBonus : 0;
       if (!u.dead && u.traits.includes('commander_aura')) leaders.push(u);
     }
     if (leaders.length === 0) return;
@@ -1346,7 +1578,7 @@ export class BattleEngine {
         if (ally.dead || ally.team !== leader.team) continue;
         if (Math.hypot(ally.x - leader.x, ally.z - leader.z) <= 8.0) {
           ally.auraAtkSpeedBonus = Math.max(ally.auraAtkSpeedBonus, 0.15);
-          ally.auraArmorBonus = Math.max(ally.auraArmorBonus, 12);
+          ally.auraArmorBonus = Math.max(ally.auraArmorBonus, 12 + (ally.team === 'ally' ? this.synArmorBonus : 0));
         }
       }
     }
@@ -1486,7 +1718,10 @@ export class BattleEngine {
             if (other.dead || other.team === u.team) continue;
             if (!canAttackTarget(u.range, u.traits, other.traits)) continue;
             const d = Math.hypot(other.x - u.x, other.z - u.z);
-            const score = Math.hypot(other.x - u.x, (other.z - u.z) * 1.55);
+            let score = Math.hypot(other.x - u.x, (other.z - u.z) * 1.55);
+            if (u.combatTag === 'assassin' && (other.role === 'ranged' || other.role === 'mage' || other.role === 'support')) {
+              score *= 0.58;
+            }
             if (score < bestScore) {
               bestScore = score;
               minDist = d;
@@ -1502,7 +1737,10 @@ export class BattleEngine {
           if (other.dead || other.team === u.team) continue;
           if (!canAttackTarget(u.range, u.traits, other.traits)) continue;
           const d = Math.hypot(other.x - u.x, other.z - u.z);
-          const score = Math.hypot(other.x - u.x, (other.z - u.z) * 1.55);
+          let score = Math.hypot(other.x - u.x, (other.z - u.z) * 1.55);
+          if (u.combatTag === 'assassin' && (other.role === 'ranged' || other.role === 'mage' || other.role === 'support')) {
+            score *= 0.58;
+          }
           if (score < bestScore) {
             bestScore = score;
             minDist = d;
@@ -1538,6 +1776,8 @@ export class BattleEngine {
 
       // 2D Steering: hold wide 44m battle lines until melee lock-in within 12m
       let moveSpeed = getEffectiveMoveSpeed(u);
+      if (this.bannerOwner === u.team) moveSpeed *= 1.08;
+      if (u.team === 'ally') moveSpeed *= this.synSpeedMult;
       const chargeBuff = u.team === 'ally' && this.chargeOrderActiveTimer > 0;
       if (chargeBuff) moveSpeed *= 1.38;
 
@@ -1603,15 +1843,18 @@ export class BattleEngine {
 
   private performCastleAttack(u: UnitInstance, castleX: number): void {
     const orderAsMult = u.team === 'ally' && this.chargeOrderActiveTimer > 0 ? 1.35 : 1.0;
-    const as = getEffectiveAttackSpeed(u) * orderAsMult;
+    const synAs = u.team === 'ally' ? this.synAsMult : 1.0;
+    const as = getEffectiveAttackSpeed(u) * orderAsMult * synAs;
     u.attackCooldown = 1 / as;
     u.animTimer = Math.min(0.45, 0.7 / as);
     u.animState = 'attack';
     u.attackSeq += 1;
     u.comboIndex = (u.comboIndex + 1) % 3;
 
-    const isCrit = this.rng() < u.critChance;
-    const dmg = calcDamage({
+    const isCrit = this.rng() < u.critChance + (u.team === 'ally' ? this.synCritBonus : 0);
+    let castleBonus = (this.bannerOwner === u.team ? 1.12 : 1.0) * (u.team === 'ally' ? this.synAtkMult : 1.0);
+    if (u.combatTag === 'artillery') castleBonus *= 1.35;
+    let dmg = calcDamage({
       rawAttack: u.attack,
       damageType: u.damageType,
       targetArmorType: 'building',
@@ -1620,7 +1863,13 @@ export class BattleEngine {
       attackerTraits: u.traits,
       isCrit,
       critMult: u.critMult,
+      bonusMult: castleBonus,
     });
+
+    const shielded = u.team === 'ally' ? this.enemyFortressShieldTimer > 0 : this.allyFortressShieldTimer > 0;
+    if (shielded) {
+      dmg = Math.max(1, Math.round(dmg * 0.32));
+    }
 
     if (u.range >= 4.5) {
       this.events.push({
@@ -1642,7 +1891,7 @@ export class BattleEngine {
       this.allyCastleHp = Math.max(0, this.allyCastleHp - dmg);
     }
     this.events.push({ kind: 'damage', x: castleX - u.facing * 1.5, y: 3.4, z: u.z * 0.5, amount: dmg, damageType: u.damageType, isCrit });
-    this.events.push({ kind: 'sfx', sound: 'hit' });
+    this.events.push({ kind: 'sfx', x: castleX, sound: shielded ? 'blocked' : u.combatTag === 'artillery' ? 'siege' : 'hit' });
   }
 
   private queryNearbyEnemies(x: number, z: number, team: Team, radius: number, grid: Map<number, UnitInstance[]>): UnitInstance[] {
@@ -1665,7 +1914,8 @@ export class BattleEngine {
 
   private performAttack(attacker: UnitInstance, target: UnitInstance, grid: Map<number, UnitInstance[]>): void {
     const orderAsMult = attacker.team === 'ally' && this.chargeOrderActiveTimer > 0 ? 1.35 : 1.0;
-    const as = getEffectiveAttackSpeed(attacker) * orderAsMult;
+    const synAs = attacker.team === 'ally' ? this.synAsMult : 1.0;
+    const as = getEffectiveAttackSpeed(attacker) * orderAsMult * synAs;
     attacker.attackCooldown = 1 / as;
     attacker.animTimer = Math.min(0.42, 0.7 / as);
     attacker.animState = 'attack';
@@ -1699,7 +1949,7 @@ export class BattleEngine {
 
     if (attacker.traits.includes('dragon_breath')) {
       this.events.push({ kind: 'breath', x: attacker.x + attacker.facing * 1.4, y: attacker.y + 0.6, z: attacker.z, facing: attacker.facing, range: 7.5, color: attacker.accentColor });
-      this.events.push({ kind: 'sfx', sound: 'breath' });
+      this.events.push({ kind: 'sfx', x: attacker.x, sound: 'breath' });
       const coneCandidates = this.queryNearbyEnemies(attacker.x + attacker.facing * 3.5, attacker.z, attacker.team, 6.0, grid)
         .filter((victim) => {
           const dx = (victim.x - attacker.x) * attacker.facing;
@@ -1732,10 +1982,14 @@ export class BattleEngine {
         arc: attacker.role === 'ranged' ? Math.min(6.2, 2.2 + dist * 0.24) : 0.45,
         kindTag: attacker.role === 'ranged' ? 'arrow' : 'magic',
       });
-      this.events.push({ kind: 'sfx', sound: attacker.role === 'ranged' ? 'arrow' : 'magic' });
+      this.events.push({
+        kind: 'sfx',
+        x: attacker.x,
+        sound: attacker.combatTag === 'artillery' ? 'siege' : attacker.role === 'ranged' ? 'arrow' : 'magic',
+      });
     } else {
       this.events.push({ kind: 'slash', x: (attacker.x + target.x) * 0.5, y: attacker.y + 1.05, z: target.z, facing: attacker.facing, color: attacker.accentColor, scale: attacker.scale });
-      this.events.push({ kind: 'sfx', sound: 'hit' });
+      this.events.push({ kind: 'sfx', x: target.x, sound: attacker.combatTag === 'artillery' ? 'siege' : 'hit' });
     }
 
     this.resolveSingleHit(attacker, target, bonusMult, isMelee, false);
@@ -1760,7 +2014,7 @@ export class BattleEngine {
     }
 
     if (attacker.traits.includes('chain_lightning')) {
-      this.events.push({ kind: 'sfx', sound: 'lightning' });
+      this.events.push({ kind: 'sfx', x: target.x, sound: 'lightning' });
       const visited = new Set<number>([target.uid]);
       let prev = target;
       let mult = bonusMult;
@@ -1788,7 +2042,30 @@ export class BattleEngine {
 
   private resolveSingleHit(attacker: UnitInstance, target: UnitInstance, bonusMult: number, isMelee: boolean, isSecondary: boolean): void {
     if (target.dead) return;
-    const isCrit = this.rng() < attacker.critChance;
+    let tacticalMult = bonusMult * (this.bannerOwner === attacker.team ? 1.12 : 1.0) * (attacker.team === 'ally' ? this.synAtkMult : 1.0);
+
+    // Hard tactical counter system
+    if (attacker.combatTag === 'anti_cav' && target.role === 'cavalry') {
+      tacticalMult *= 1.50;
+      if (target.isCharging || target.buffs.chargeReady) {
+        target.isCharging = false;
+        target.buffs.chargeReady = false;
+        target.buffs.chargeRunTime = 0;
+        if (!isSecondary) {
+          this.events.push({ kind: 'sfx', x: target.x, sound: 'blocked' });
+        }
+      }
+    } else if (attacker.combatTag === 'assassin' && (target.role === 'ranged' || target.role === 'mage' || target.role === 'support')) {
+      tacticalMult *= 1.35;
+    } else if (attacker.combatTag === 'anti_air' && (target.role === 'air' || target.traits.includes('airborne'))) {
+      tacticalMult *= 1.40;
+    } else if (attacker.combatTag === 'anti_air' && target.armorType === 'heavy') {
+      tacticalMult *= 1.20;
+    } else if (attacker.combatTag === 'artillery' && (target.armorType === 'heavy' || target.armorType === 'behemoth')) {
+      tacticalMult *= 1.35;
+    }
+
+    const isCrit = this.rng() < attacker.critChance + (attacker.team === 'ally' ? this.synCritBonus : 0);
     const effArmor = target.armor + target.auraArmorBonus;
     let dmg = calcDamage({
       rawAttack: attacker.attack,
@@ -1802,7 +2079,7 @@ export class BattleEngine {
       isMelee,
       isCrit,
       critMult: attacker.critMult,
-      bonusMult,
+      bonusMult: tacticalMult,
     });
 
     if (isSecondary && (target.traits.includes('iron_wall') || target.armorType === 'heavy')) {
@@ -1811,6 +2088,12 @@ export class BattleEngine {
 
     if (target.team === 'ally' && this.shieldWallActiveTimer > 0) {
       dmg = Math.max(1, Math.round(dmg * 0.55));
+      if (!isSecondary && this.rng() < 0.25) {
+        this.events.push({ kind: 'sfx', x: target.x, sound: 'blocked' });
+      }
+    }
+    if (target.team === 'ally' && this.synDrMult < 1.0) {
+      dmg = Math.max(1, Math.round(dmg * this.synDrMult));
     }
 
     const execBonus = getExecuteBonusDamage(attacker, target.hp, target.maxHp);
@@ -1853,7 +2136,7 @@ export class BattleEngine {
     target.hp -= remaining;
     this.events.push({ kind: 'damage', x: target.x, y: target.y + 1.5, z: target.z, amount, damageType, isCrit });
     if (isCrit) {
-      this.events.push({ kind: 'sfx', sound: 'crit' });
+      this.events.push({ kind: 'sfx', x: target.x, sound: 'crit' });
     }
 
     if (target.hp <= 0) {
@@ -1881,7 +2164,7 @@ export class BattleEngine {
     }
     this.events.push({ kind: 'death', unitUid: unit.uid, x: unit.x, z: unit.z, team: unit.team });
 
-    // Death split strictly obeys team cap so mass battles never explode past 360
+    // Death split strictly obeys team cap so mass battles never explode past 400
     if (unit.traits.includes('death_split')) {
       const cap = unit.team === 'ally' ? ALLY_UNIT_CAP : ENEMY_UNIT_CAP;
       const room = cap - this.countAlive(unit.team);
@@ -1889,6 +2172,11 @@ export class BattleEngine {
       for (let i = 0; i < sp; i++) {
         this.spawnUnitById('skeleton_minion', unit.team, unit.x + (i === 0 ? -0.5 : 0.5), unit.z + (i === 0 ? -0.6 : 0.6));
       }
+    }
+
+    if (unit.team === 'ally') {
+      this.unitsLost += 1;
+      return;
     }
 
     if (unit.team === 'enemy') {
@@ -1926,16 +2214,28 @@ export class BattleEngine {
         this.xp += 1;
       }
 
-      const baseDropChance = (unit.isBoss ? 1.0 : unit.isElite ? 0.6 : 0.08) * (1 + this.mods.dropRatePct) * th.dropMult;
+      const isSupplyWarden = unit.name.startsWith('军资巨兽·');
+      if (isSupplyWarden) {
+        this.cores += 1;
+        this.earnedEssence += 10;
+        this.spawnDrop(unit.x, unit.z, 'rune', 1, rollRune(this.rng() < 0.3 ? 'legendary' : 'epic', this.rng));
+        this.spawnDrop(unit.x + 1.0, unit.z, 'gold', 150);
+        this.events.push({ kind: 'sfx', x: unit.x, sound: 'drop' });
+        this.streakBanner = '🎁 击杀军资巨兽！核心+1 & 史诗符文掉落！';
+        this.streakTimer = 2.8;
+        return;
+      }
+
+      const baseDropChance = (unit.isBoss ? 1.0 : unit.isElite ? 0.6 : 0.08) * (1 + this.mods.dropRatePct + this.synDropBonus) * th.dropMult;
       if (unit.isBoss) {
         this.spawnDrop(unit.x, unit.z, 'rune', 1, rollRune(this.rng() < 0.35 ? 'legendary' : 'epic', this.rng));
         this.spawnDrop(unit.x + 1.0, unit.z, 'gold', 120);
-        this.events.push({ kind: 'sfx', sound: 'drop' });
+        this.events.push({ kind: 'sfx', x: unit.x, sound: 'drop' });
       } else if (this.rng() < baseDropChance) {
         const r = this.rng();
         if (r < 0.2) {
           this.spawnDrop(unit.x, unit.z, 'rune', 1, rollRune(undefined, this.rng));
-          this.events.push({ kind: 'sfx', sound: 'drop' });
+          this.events.push({ kind: 'sfx', x: unit.x, sound: 'drop' });
         } else if (r < 0.55) {
           this.spawnDrop(unit.x, unit.z, 'soul', 8 + this.era * 2);
         } else {
@@ -2001,12 +2301,20 @@ export class BattleEngine {
       soul: this.soul,
       cores: this.cores,
       kills: this.kills,
+      unitsLost: this.unitsLost,
       waveIndex: this.waveIndex,
       waveLabel: this.waveLabel,
       allyCastleHp: this.allyCastleHp,
       allyCastleMaxHp: this.allyCastleMaxHp,
       enemyCastleHp: this.enemyCastleHp,
       enemyCastleMaxHp: this.enemyCastleMaxHp,
+      allyFortressShieldTimer: this.allyFortressShieldTimer,
+      enemyFortressShieldTimer: this.enemyFortressShieldTimer,
+      bannerControl: this.bannerControl,
+      bannerOwner: this.bannerOwner,
+      midfieldHoldSec: this.midfieldHoldSec,
+      deployLane: this.deployLane,
+      activeSynergies: [...this.activeSynergies],
       allyCount,
       enemyCount,
       allyCap: ALLY_UNIT_CAP,

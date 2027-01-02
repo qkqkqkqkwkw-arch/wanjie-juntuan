@@ -15,6 +15,13 @@ interface UnitInspectorModalProps {
   onUnequipRune: (defId: string, runeId: string) => void;
 }
 
+const COMBAT_TAG_META: Record<string, { label: string; color: string }> = {
+  anti_cav: { label: '🔱 反骑拒马：对骑兵伤害 +50% 并立即打断冲锋', color: '#38bdf8' },
+  assassin: { label: '🗡 影杀切后：优先锁定后排弓法牧，伤害 +35%', color: '#fb7185' },
+  anti_air: { label: '🎯 制空破甲：对空中单位 +40%，对重甲 +20%', color: '#4ade80' },
+  artillery: { label: '💣 攻城重炮：对重甲/巨兽/敌堡伤害 +35%', color: '#facc15' },
+};
+
 export const UnitInspectorModal: React.FC<UnitInspectorModalProps> = ({
   defId,
   snap,
@@ -59,6 +66,11 @@ export const UnitInspectorModal: React.FC<UnitInspectorModalProps> = ({
         </div>
 
         <div style={{ fontSize: 11.5, color: '#e2e8f0' }}>{def.summary}</div>
+        {def.combatTag && COMBAT_TAG_META[def.combatTag] && (
+          <div style={{ fontSize: 11, fontWeight: 700, color: COMBAT_TAG_META[def.combatTag].color, padding: '4px 8px', borderRadius: 6, background: 'rgba(15,23,42,0.75)', border: `1px solid ${COMBAT_TAG_META[def.combatTag].color}` }}>
+            {COMBAT_TAG_META[def.combatTag].label}
+          </div>
+        )}
 
         <div className="stat-grid">
           <div className="stat-box"><div className="stat-val">{eff.stats.maxHp}</div><div className="stat-lbl">生命值 HP</div></div>

@@ -439,6 +439,20 @@ button:active {
   min-width: 0;
 }
 
+.dock-controls-group {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dock-controls-group::-webkit-scrollbar {
+  display: none;
+}
+
 .batch-bar {
   display: inline-flex;
   align-items: center;
@@ -1066,6 +1080,11 @@ button:active {
   .dock-tab-group {
     flex: 1 1 100%;
   }
+  .dock-controls-group {
+    width: 100%;
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
   .batch-bar {
     width: 100%;
     justify-content: space-between;
@@ -1228,8 +1247,8 @@ button:active {
   }
   .batch-btn {
     min-height: 22px;
-    padding: 0 6px;
-    font-size: 9.5px;
+    padding: 0 5px;
+    font-size: 9px;
   }
   .dock-body {
     padding: 3px 4px 4px;
@@ -1635,6 +1654,11 @@ button:active {
 }
 .app-shell[data-orient='portrait'] .dock-tab-group {
   flex: 1 1 100%;
+}
+.app-shell[data-orient='portrait'] .dock-controls-group {
+  width: 100%;
+  flex-wrap: wrap;
+  overflow-x: visible;
 }
 .app-shell[data-orient='portrait'] .batch-bar {
   width: 100%;

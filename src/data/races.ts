@@ -1,42 +1,64 @@
 import { EraChoiceCard, RaceDefinition } from '../core/types';
+import { UNIT_LIST } from './units';
+
+const ALL_UNIT_IDS = UNIT_LIST.map((u) => u.id);
+const reserveFor = (starters: string[]) => ALL_UNIT_IDS.filter((id) => !starters.includes(id));
+
+const MIXED_STARTERS = [
+  'iron_infantry',
+  'pike_phalanx',
+  'heavy_crossbow',
+  'royal_cavalry',
+  'horned_mammoth',
+  'raptor_rider_unit',
+  'imperial_walker',
+  'glacial_chronodragon',
+];
+
+const HUMAN_STARTERS = [
+  'iron_infantry',
+  'pike_phalanx',
+  'heavy_crossbow',
+  'siege_hammer',
+  'battle_cleric',
+  'pegasus_lancer',
+  'imperial_walker',
+  'seraph_valkyrie',
+];
+
+const BEAST_STARTERS = [
+  'berserker_orc',
+  'raptor_pack',
+  'javelin_hunter',
+  'horned_mammoth',
+  'raptor_rider_unit',
+  'flame_shaman',
+  'thunder_wasp',
+  'mammoth_warlord',
+];
+
+const ABYSS_STARTERS = [
+  'skeleton_guard',
+  'shadow_assassin',
+  'plague_ooze',
+  'blood_reaper',
+  'dread_gargoyle',
+  'plague_alchemist',
+  'frost_wyrm',
+  'reaper_sovereign',
+];
 
 export const RACE_LIST: RaceDefinition[] = [
   {
     id: 'mixed',
     name: '万界混编',
-    subtitle: '全族主力 · 整编方阵',
+    subtitle: '全族主力 · 48兵种自由配阵',
     color: '#f59e0b',
     badge: '推荐',
-    description: '开局集结盾墙、长弓、重戟、重骑、魔牛、黑骑与双龙；支持 ×1/×2/×4/满编 一键成建制冲锋，升到 T5 直出王牌重器。',
-    passiveSummary: '初始金币 +80 / 全族 24 兵种自由编队',
-    starterUnits: [
-      'iron_infantry',
-      'longbow_ranger',
-      'paladin',
-      'royal_cavalry',
-      'demon_bull',
-      'hell_knight',
-      'holy_dragon',
-      'calamity_dragon',
-    ],
-    reserveUnits: [
-      'berserker_orc',
-      'war_bull',
-      'wolf_rider',
-      'armored_triceratops',
-      'ancient_behemoth',
-      'skeleton_guard',
-      'skeleton_archer',
-      'abyss_spider',
-      'necromancer',
-      'archmage',
-      'abyss_dragon',
-      'holy_arbiter',
-      'hell_charger',
-      'primal_behemoth_king',
-      'astral_archmage',
-      'eternal_lich_king',
-    ],
+    description: '开局集结盾墙、反骑长枪、破甲重弩、重骑、三角龙、龙骑与神机火炮甲；支持三路战术分兵与战前 8 槽自由配阵。',
+    passiveSummary: '初始金币 +80 / 全族 48 兵种自由编队',
+    starterUnits: MIXED_STARTERS,
+    reserveUnits: reserveFor(MIXED_STARTERS),
     talents: [
       { id: 'mx_gold', faction: 'human', name: '军费筹措', description: '开局金币 +60 / 级', maxRank: 4, costEssence: 30, bonusPerRank: { startGold: 60 } },
       { id: 'mx_drop', faction: 'beast', name: '万界寻宝', description: '战利品掉落率 +12% / 级', maxRank: 4, costEssence: 35, bonusPerRank: { dropRatePct: 0.12 } },
@@ -46,27 +68,13 @@ export const RACE_LIST: RaceDefinition[] = [
   {
     id: 'human',
     name: '圣辉帝国',
-    subtitle: '铁壁盾阵 · 皇家重骑',
+    subtitle: '铁壁枪弩 · 天马炮甲',
     color: '#3b82f6',
     badge: '稳健',
-    description: '高甲盾卫与精灵长弓列阵齐射，重戟兵顶线治疗，皇家重骑楔形凿穿敌阵，T5 直出圣光裁决机甲。',
+    description: '高甲盾卫与反骑长枪阵守线，重弩防空、圣咏牧师群体圣盾愈合，天马圣枪骑与神机火炮甲制霸空地，T5 直出炽天使圣翼军。',
     passiveSummary: '全体护甲 +10 / 主堡生命 +15%',
-    starterUnits: [
-      'iron_infantry',
-      'longbow_ranger',
-      'paladin',
-      'royal_cavalry',
-      'archmage',
-      'armored_triceratops',
-      'holy_dragon',
-      'holy_arbiter',
-    ],
-    reserveUnits: [
-      'berserker_orc', 'war_bull', 'wolf_rider', 'demon_bull', 'ancient_behemoth',
-      'skeleton_guard', 'skeleton_archer', 'abyss_spider', 'necromancer', 'hell_knight',
-      'abyss_dragon', 'hell_charger', 'calamity_dragon', 'primal_behemoth_king',
-      'astral_archmage', 'eternal_lich_king',
-    ],
+    starterUnits: HUMAN_STARTERS,
+    reserveUnits: reserveFor(HUMAN_STARTERS),
     talents: [
       { id: 'hu_hp', faction: 'human', name: '圣盾祈祷', description: '全军生命 +8% / 级', maxRank: 5, costEssence: 25, bonusPerRank: { hpPct: 0.08 } },
       { id: 'hu_armor', faction: 'human', name: '精钢重铠', description: '全军护甲 +6 / 级', maxRank: 5, costEssence: 25, bonusPerRank: { armorFlat: 6 } },
@@ -79,27 +87,13 @@ export const RACE_LIST: RaceDefinition[] = [
   {
     id: 'beast',
     name: '荒原兽潮',
-    subtitle: '双斧狂冲 · 巨兽破阵',
+    subtitle: '迅猛龙群 · 巨兽战车',
     color: '#ef4444',
     badge: '猛攻',
-    description: '双斧狂战与高速狼骑集群包抄，战牛魔牛冲阵挑飞敌兵，T5 太古比蒙王直碾城墙。',
+    description: '迅猛龙群与龙骑突袭切穿后排，三角龙与魔牛霸体冲锋，雷霆巨蜂制空链雷，T5 蛮荒巨兽战车碾平敌堡。',
     passiveSummary: '全军攻击 +10% / 暴击率 +5%',
-    starterUnits: [
-      'berserker_orc',
-      'longbow_ranger',
-      'war_bull',
-      'wolf_rider',
-      'demon_bull',
-      'armored_triceratops',
-      'ancient_behemoth',
-      'primal_behemoth_king',
-    ],
-    reserveUnits: [
-      'iron_infantry', 'paladin', 'royal_cavalry', 'archmage', 'holy_dragon',
-      'skeleton_guard', 'skeleton_archer', 'abyss_spider', 'necromancer', 'hell_knight',
-      'abyss_dragon', 'holy_arbiter', 'hell_charger', 'calamity_dragon',
-      'astral_archmage', 'eternal_lich_king',
-    ],
+    starterUnits: BEAST_STARTERS,
+    reserveUnits: reserveFor(BEAST_STARTERS),
     talents: [
       { id: 'be_atk', faction: 'beast', name: '嗜血本能', description: '全军攻击 +8% / 级', maxRank: 5, costEssence: 25, bonusPerRank: { atkPct: 0.08 } },
       { id: 'be_as', faction: 'beast', name: '战鼓催动', description: '全军攻速 +7% / 级', maxRank: 5, costEssence: 30, bonusPerRank: { atkSpeedPct: 0.07 } },
@@ -112,26 +106,13 @@ export const RACE_LIST: RaceDefinition[] = [
   {
     id: 'abyss',
     name: '深渊龙裔',
-    subtitle: '亡语人海 · 黑骑魔龙',
+    subtitle: '暗影刺杀 · 冰霜亡灵',
     color: '#a855f7',
     badge: '奇诡',
-    description: '12 人骸骨枪盾海配 9 人冥弓方阵，毒蛛与死灵收割魂晶，黑甲重骑冲阵、深渊魔龙与永夜君王毁城。',
+    description: '骸骨与腐化魔泥亡语铺场，暗影刺客与幽冥魔蝠双线切后排，血镰卫反骑断冲锋，冰霜巨龙与冥狱死神亲卫冰封斩首。',
     passiveSummary: '魂晶收益 +25% / 掉落率 +18%',
-    starterUnits: [
-      'skeleton_guard',
-      'skeleton_archer',
-      'abyss_spider',
-      'necromancer',
-      'hell_knight',
-      'demon_bull',
-      'abyss_dragon',
-      'eternal_lich_king',
-    ],
-    reserveUnits: [
-      'iron_infantry', 'longbow_ranger', 'paladin', 'royal_cavalry', 'archmage', 'holy_dragon',
-      'berserker_orc', 'war_bull', 'wolf_rider', 'armored_triceratops', 'ancient_behemoth',
-      'holy_arbiter', 'hell_charger', 'calamity_dragon', 'primal_behemoth_king', 'astral_archmage',
-    ],
+    starterUnits: ABYSS_STARTERS,
+    reserveUnits: reserveFor(ABYSS_STARTERS),
     talents: [
       { id: 'ab_soul', faction: 'abyss', name: '魂晶献祭', description: '魂晶收益 +15% / 级', maxRank: 5, costEssence: 25, bonusPerRank: { soulGainPct: 0.15 } },
       { id: 'ab_xp', faction: 'abyss', name: '古龙低语', description: '战功 XP 获取 +12% / 级', maxRank: 5, costEssence: 30, bonusPerRank: { xpGainPct: 0.12 } },
@@ -172,4 +153,8 @@ export const ERA_CHOICE_POOL: EraChoiceCard[] = [
   { id: 'ec_merc_dragon', name: '异族征召：圣龙', rarity: 'legendary', tag: '编队', description: '解锁「圣光巨龙」并获得 28 魂晶', effect: { unlockUnitId: 'holy_dragon', soulFlat: 28 } },
   { id: 'ec_merc_abyss', name: '异族征召：魔龙', rarity: 'legendary', tag: '编队', description: '解锁「深渊魔龙」并获得 28 魂晶', effect: { unlockUnitId: 'abyss_dragon', soulFlat: 28 } },
   { id: 'ec_merc_cav', name: '异族征召：重骑', rarity: 'rare', tag: '编队', description: '解锁「皇家重装骑兵」并获得 160 金币', effect: { unlockUnitId: 'royal_cavalry', goldFlat: 160 } },
+  { id: 'ec_merc_walker', name: '异族征召：炮甲', rarity: 'epic', tag: '编队', description: '解锁「神机火炮甲」并获得 180 金币', effect: { unlockUnitId: 'imperial_walker', goldFlat: 180 } },
+  { id: 'ec_merc_raptor', name: '异族征召：龙骑', rarity: 'epic', tag: '编队', description: '解锁「龙骑突袭营」并获得 160 金币', effect: { unlockUnitId: 'raptor_rider_unit', goldFlat: 160 } },
+  { id: 'ec_merc_frost', name: '异族征召：冰龙', rarity: 'legendary', tag: '编队', description: '解锁「凛冬冰霜龙」并获得 28 魂晶', effect: { unlockUnitId: 'frost_wyrm', soulFlat: 28 } },
+  { id: 'ec_merc_pegasus', name: '异族征召：天马', rarity: 'epic', tag: '编队', description: '解锁「天马圣枪骑」并获得 20 魂晶', effect: { unlockUnitId: 'pegasus_lancer', soulFlat: 20 } },
 ];

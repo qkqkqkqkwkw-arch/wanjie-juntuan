@@ -77,14 +77,14 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
                 <div className="guide-badge" style={{ background: 'rgba(56, 189, 248, 0.18)', color: '#7dd3fc' }}>T1–T5</div>
                 <div>
                   <strong>纪元直开王牌</strong>
-                  <p>每 30 秒自动晋升；也可靠战功免费点顶栏「⬆ 升本」或花金币秒升，升到 T5 直接解锁全部王牌军团。</p>
+                  <p>每 36 秒自动晋升；也可靠战功免费点顶栏「⬆ 升本」或花金币秒升，升到 T5 直接解锁全部 48 兵种王牌军团。</p>
                 </div>
               </div>
               <div className="guide-card">
                 <div className="guide-badge" style={{ background: 'rgba(239, 68, 68, 0.16)', color: '#fca5a5' }}>🏰</div>
                 <div>
-                  <strong>主堡血量与 360 同屏</strong>
-                  <p>144×44m 宽阔大战场，我方蓝堡 vs 敌方红堡；斜杠数字如 48/200 表示当前在场兵力/上限。</p>
+                  <strong>主堡绝境反击与 400 同屏</strong>
+                  <p>144×44m 大战场，首次跌破 42% 血量触发护城圣盾与禁卫军驰援；斜杠数字如 48/200 表示当前兵力/上限。</p>
                 </div>
               </div>
             </div>
@@ -96,8 +96,8 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
                 <div className="guide-card">
                   <div className="guide-badge" style={{ background: 'rgba(245, 158, 11, 0.2)', color: '#fde047' }}>①</div>
                   <div>
-                    <strong>零合成负担 · 直开全军团</strong>
-                    <p>已移除繁琐三合一与神话融合，资源全部留给大兵团拉满；升至对应纪元即可直接派驻全部 T1–T5 兵种。</p>
+                    <strong>中军夺旗 · 逆风翻盘</strong>
+                    <p>占领战场中央战旗可获 +22% 金/魂收益与 +12% 攻击士气；每 34 秒刷新军资巨兽悬赏或侧翼突袭事件。</p>
                   </div>
                 </div>
                 <div className="guide-card">
@@ -110,20 +110,20 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
                 <div className="guide-card">
                   <div className="guide-badge" style={{ background: 'rgba(192, 132, 252, 0.2)', color: '#e9d5ff' }}>③</div>
                   <div>
-                    <strong>战利品符文镶嵌（2 槽装卸）</strong>
-                    <p>击杀敌军与首领掉落白/蓝/紫/金品质符文；点兵种「词条/符文」自由装卸，随时替换零损耗。</p>
+                    <strong>四大硬核克制与军团羁绊</strong>
+                    <p>长枪/血镰反骑断冲锋(+50%)、刺客/迅猛龙切后排(+35%)、重弩防空(+40%)、火炮攻城(+35%)；混编触发实时羁绊徽章。</p>
                   </div>
                 </div>
                 <div className="guide-card">
                   <div className="guide-badge" style={{ background: 'rgba(234, 88, 12, 0.22)', color: '#fed7aa' }}>④</div>
                   <div>
-                    <strong>24 兵种自由编队（8 槽）</strong>
-                    <p>在「编队·图鉴」里可随时将任意未上阵兵种换入底栏 8 槽，自由混搭重装方阵、骑兵楔阵与巨兽机甲。</p>
+                    <strong>48 兵种自由编队（8 槽）</strong>
+                    <p>主界面战前编队与战中「编队·图鉴」均支持按阵营筛选，随时将 48 兵种换入 8 槽并保存阵容。</p>
                   </div>
                 </div>
               </div>
               <div className="guide-note">
-                🌟 提示：主界面或暂停菜单可随时切换「史诗冷兵器 / 星穹科幻」双战场主题，以及「极简 / 完整 / 关闭」伤害跳字模式。
+                🌟 提示：底栏支持「全路 / 北翼 / 中路 / 南翼」三路出兵调度；主界面与菜单可切换「史诗冷兵器 / 星穹科幻」主题。
               </div>
             </div>
           )}
@@ -134,15 +134,15 @@ export const GuidePage: React.FC<GuidePageProps> = ({ inBattle, onClose, onPrevi
                 <div className="guide-card">
                   <div className="guide-badge" style={{ background: 'rgba(245, 158, 11, 0.16)', color: '#fde68a' }}>⚔</div>
                   <div>
-                    <strong>批量出兵与查看参数</strong>
-                    <p>先在底栏右侧选「×1队 / ×2营 / ×4团 / 满编」，再点兵卡整排派兵；点卡片左上角「i」暂停并查看 DPS/护甲/符文。</p>
+                    <strong>三路调度与批量出兵</strong>
+                    <p>底栏右侧选「全路/北翼/中路/南翼」+「×1队..满编」，点兵卡整排派兵；点左上「i」暂停查看真实克制参数。</p>
                   </div>
                 </div>
                 <div className="guide-card">
                   <div className="guide-badge" style={{ background: 'rgba(34, 197, 94, 0.16)', color: '#86efac' }}>📣</div>
                   <div>
                     <strong>三大军团号令（右下角）</strong>
-                    <p>「⚔ 冲锋」全军提速+骑兵挑飞敌兵；「🛡 盾阵」全军减伤 35%+护盾回血；「🏹 箭雨/☄ 轰炸」42 发抛物线覆盖打击。</p>
+                    <p>「⚔ 冲锋」全军提速+骑兵挑飞敌兵；「🛡 盾阵」全军减伤 45%+护盾回血；「🏹 箭雨/☄ 轰炸」42 发抛物线覆盖打击。</p>
                   </div>
                 </div>
                 <div className="guide-card">

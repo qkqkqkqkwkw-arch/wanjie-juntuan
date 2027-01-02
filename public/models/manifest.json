@@ -414,6 +414,132 @@
       "source": "quaternius_monsters/Dragon.glb",
       "note": "Azure-flame mythic Calamity Dragon"
     },
+    "horned_triceratops": {
+      "file": "horned_triceratops.glb",
+      "bytes": 219252,
+      "tris": 1332,
+      "rawHeight": 8.9607,
+      "rawWidth": 5.7892,
+      "rawDepth": 20.8397,
+      "groundMinY": -0.1028,
+      "targetHeight": 2.38,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "dinosaurs_pack/Triceratops.glb",
+      "note": "Armored bronze-horn Triceratops"
+    },
+    "velociraptor": {
+      "file": "velociraptor.glb",
+      "bytes": 207008,
+      "tris": 1248,
+      "rawHeight": 6.3077,
+      "rawWidth": 2.636,
+      "rawDepth": 12.5486,
+      "groundMinY": -0.0529,
+      "targetHeight": 1.64,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "dinosaurs_pack/Velociraptor.glb",
+      "note": "Crimson-amber armored Velociraptor"
+    },
+    "giant_wasp": {
+      "file": "giant_wasp.glb",
+      "bytes": 423124,
+      "tris": 3734,
+      "rawHeight": 2.9282,
+      "rawWidth": 3.7354,
+      "rawDepth": 2.4633,
+      "groundMinY": 0.6172,
+      "targetHeight": 1.78,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "easy_enemies_pack/Wasp.glb",
+      "note": "Obsidian-emerald giant venom Wasp",
+      "yawOffset": -1.5708
+    },
+    "dread_bat": {
+      "file": "dread_bat.glb",
+      "bytes": 272408,
+      "tris": 1046,
+      "rawHeight": 4.0781,
+      "rawWidth": 2.7332,
+      "rawDepth": 4.3139,
+      "groundMinY": 0.4278,
+      "targetHeight": 1.96,
+      "actions": [
+        "idle",
+        "attack",
+        "death"
+      ],
+      "source": "quaternius_monsters/Bat.glb",
+      "note": "Abyss crimson-violet Gargoyle Bat"
+    },
+    "plague_slime": {
+      "file": "plague_slime.glb",
+      "bytes": 203016,
+      "tris": 1440,
+      "rawHeight": 1.948,
+      "rawWidth": 2.5368,
+      "rawDepth": 3.0618,
+      "groundMinY": -0.0143,
+      "targetHeight": 1.62,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "quaternius_monsters/Slime.glb",
+      "note": "Toxic emerald Plague Slime",
+      "yawOffset": -1.5708
+    },
+    "artillery_walker": {
+      "file": "artillery_walker.glb",
+      "bytes": 650156,
+      "tris": 6893,
+      "rawHeight": 1.2737,
+      "rawWidth": 1.4427,
+      "rawDepth": 0.988,
+      "groundMinY": -0.0038,
+      "targetHeight": 2.88,
+      "actions": [
+        "idle",
+        "move",
+        "attack",
+        "death"
+      ],
+      "source": "cyberpunk_pack/Enemy_Large_Gun.glb",
+      "note": "Heavy bipedal siege artillery walker"
+    },
+    "frost_dragon": {
+      "file": "frost_dragon.glb",
+      "bytes": 290124,
+      "tris": 1344,
+      "rawHeight": 3.8524,
+      "rawWidth": 3.4097,
+      "rawDepth": 4.1312,
+      "groundMinY": 0.1299,
+      "targetHeight": 3.72,
+      "actions": [
+        "idle",
+        "attack",
+        "death"
+      ],
+      "source": "quaternius_monsters/Dragon.glb",
+      "note": "Glacial sapphire-ice Frost Dragon"
+    },
     "fortress_ally": {
       "file": "fortress_ally.glb",
       "bytes": 312224,
@@ -421,7 +547,7 @@
       "rawHeight": 5.825,
       "rawWidth": 5.0731,
       "rawDepth": 5.0731,
-      "groundMinY": 0.0,
+      "groundMinY": 0,
       "targetHeight": 5.8,
       "actions": [],
       "source": "procedural_blender_v3",
@@ -434,7 +560,7 @@
       "rawHeight": 6.17,
       "rawWidth": 4.5033,
       "rawDepth": 5.1687,
-      "groundMinY": 0.0,
+      "groundMinY": 0,
       "targetHeight": 6.4,
       "actions": [],
       "source": "procedural_blender_v3",
@@ -525,7 +651,23 @@
       "riderOffsetZ": -0.05,
       "riderScale": 0.72,
       "targetHeight": 3.12
+    },
+    "raptor_rider": {
+      "mountModel": "velociraptor",
+      "riderModel": "barbarian",
+      "riderOffsetY": 0.98,
+      "riderOffsetZ": -0.05,
+      "riderScale": 0.65,
+      "targetHeight": 2.26
+    },
+    "triceratops_chariot": {
+      "mountModel": "horned_triceratops",
+      "riderModel": "paladin",
+      "riderOffsetY": 1.48,
+      "riderOffsetZ": -0.06,
+      "riderScale": 0.72,
+      "targetHeight": 3.05
     }
   },
-  "totalBytes": 12777820
+  "totalBytes": 15042908
 }

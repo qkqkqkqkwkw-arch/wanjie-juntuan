@@ -81,7 +81,6 @@ export function renderUnitPortraits(
         preview.traverse((c) => {
           const m = c as THREE.Mesh;
           if (m.isMesh) {
-            m.geometry?.dispose();
             if (Array.isArray(m.material)) m.material.forEach((mm) => mm.dispose());
             else m.material?.dispose();
           }

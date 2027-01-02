@@ -43,11 +43,25 @@ if (!fs.existsSync(MANIFEST_PATH)) {
     warn.push(`Total GLB bundle exceeds 22MB mobile target: ${totalMB.toFixed(2)}MB`);
   }
 
-  // Validate units.ts modelId references
+  // Validate units.ts modelId references (GLB manifest + compounds + sculpted GPU-instanced legion archetypes)
+  const PROCEDURAL_LEGION_IDS = new Set([
+    'pike_infantry',
+    'crossbow_corps',
+    'hammer_guard',
+    'battle_cleric',
+    'pegasus_lancer',
+    'javelin_hunter',
+    'flame_shaman',
+    'shadow_assassin',
+    'blood_reaper',
+    'plague_alchemist',
+    'seraph_valkyrie',
+    'reaper_sovereign',
+  ]);
   const unitsSrc = fs.readFileSync(path.join(ROOT, 'src/data/units.ts'), 'utf8');
   const modelIds = [...unitsSrc.matchAll(/modelId:\s*'([^']+)'/g)].map((m) => m[1]);
   for (const mid of modelIds) {
-    if (!models[mid] && !compounds[mid]) {
+    if (!models[mid] && !compounds[mid] && !PROCEDURAL_LEGION_IDS.has(mid)) {
       errors.push(`src/data/units.ts references unknown modelId "${mid}"`);
     }
   }
@@ -66,10 +80,10 @@ if (!fs.existsSync(MANIFEST_PATH)) {
     if (!traitSet.has(t)) errors.push(`Unknown trait "${t}" referenced in src/data/units.ts`);
   }
 
-  // Validate unit count (24 playable + 1 aux)
+  // Validate unit count (48 playable + 1 aux)
   const unitDefs = [...unitsSrc.matchAll(/\n  \{\n    id:\s*'([^']+)'/g)].map((m) => m[1]);
-  if (unitDefs.length !== 24) {
-    warn.push(`Expected 24 playable unit definitions, matched ${unitDefs.length}`);
+  if (unitDefs.length !== 48) {
+    warn.push(`Expected 48 playable unit definitions, matched ${unitDefs.length}`);
   }
 
   // Validate fusion recipes

@@ -33,10 +33,10 @@ const zeroMods = {
 };
 
 describe('formulas & 20 semantic traits', () => {
-  it('contains exact 24 playable units, 20 traits, and 6 mythic recipes', () => {
-    expect(UNIT_LIST.length).toBe(24);
+  it('contains exact 48 playable units, 20 traits, and 12 mythic recipes', () => {
+    expect(UNIT_LIST.length).toBe(48);
     expect(TRAIT_LIST.length).toBe(20);
-    expect(FUSION_RECIPES.length).toBe(6);
+    expect(FUSION_RECIPES.length).toBe(12);
   });
 
   it('calculates armor/magic reduction and 4x4 counter matrix accurately', () => {
@@ -223,10 +223,10 @@ describe('BattleEngine v5.0 grand-warfield core loops', () => {
 
     engine.collectAllDrops();
 
-    // Natural victory condition when enemy castle falls
+    // Natural victory condition when enemy castle falls (allows time to fly back after 42% last-stand shockwave)
     engine.enemyCastleHp = 1;
     engine.spawnUnitById('calamity_dragon', 'ally', ENEMY_CASTLE_X - 3, 0);
-    for (let i = 0; i < 60 && engine.status === 'playing'; i++) {
+    for (let i = 0; i < 240 && engine.status === 'playing'; i++) {
       engine.step(0.05);
     }
     expect(engine.status).toBe('victory');
@@ -308,7 +308,7 @@ describe('BattleEngine v5.0 grand-warfield core loops', () => {
     const hpBeforeBreak = eng.enemyCastleMaxHp;
     eng.enemyCastleHp = 1;
     eng.spawnUnitById('calamity_dragon', 'ally', ENEMY_CASTLE_X - 3, 0);
-    for (let i = 0; i < 60 && eng.endlessRound < 1; i++) {
+    for (let i = 0; i < 240 && eng.endlessRound < 1; i++) {
       eng.step(0.05);
     }
     expect(eng.status).toBe('playing');
@@ -378,5 +378,84 @@ describe('BattleEngine v5.0 grand-warfield core loops', () => {
     expect(tierAvgs[1]).toBeLessThan(tierAvgs[2]);
     expect(tierAvgs[2]).toBeLessThan(tierAvgs[3]);
     expect(tierAvgs[3]).toBeLessThan(tierAvgs[4]);
+  });
+
+  it('routes squads across 3 lanes, captures midfield banner, triggers fortress last-stand once, breaks cavalry charge with anti_cav, and runs dynamic events', () => {
+    const eng = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.3 });
+    eng.gold = 9000;
+    eng.soul = 900;
+    eng.era = 3;
+    eng.units = [];
+
+    // 1. 3-lane deployment
+    eng.setDeployLane('north');
+    eng.unitCooldowns['iron_infantry'] = 0;
+    expect(eng.summonUnit('iron_infantry')).toBe(true);
+    const northAvgZ = eng.units.filter((u) => u.team === 'ally').reduce((s, u) => s + u.z, 0) / eng.units.length;
+    expect(northAvgZ).toBeLessThan(-4);
+
+    eng.units = [];
+    eng.setDeployLane('south');
+    eng.unitCooldowns['iron_infantry'] = 0;
+    expect(eng.summonUnit('iron_infantry')).toBe(true);
+    const southAvgZ = eng.units.filter((u) => u.team === 'ally').reduce((s, u) => s + u.z, 0) / eng.units.length;
+    expect(southAvgZ).toBeGreaterThan(4);
+
+    eng.units = [];
+    eng.setDeployLane('mid');
+    eng.unitCooldowns['iron_infantry'] = 0;
+    expect(eng.summonUnit('iron_infantry')).toBe(true);
+    const midAvgZ = eng.units.filter((u) => u.team === 'ally').reduce((s, u) => s + u.z, 0) / eng.units.length;
+    expect(Math.abs(midAvgZ)).toBeLessThan(6);
+
+    // 2. Midfield War-Banner capture & passive income / holdSec tracking
+    eng.units = [];
+    for (let i = 0; i < 12; i++) {
+      eng.spawnUnitById('iron_infantry', 'ally', -8 + (i % 3), Math.floor(i / 3) - 1.5);
+    }
+    const gold0 = eng.gold;
+    for (let i = 0; i < 140; i++) {
+      eng.step(0.05);
+    }
+    expect(eng.bannerOwner).toBe('ally');
+    expect(eng.bannerControl).toBeGreaterThanOrEqual(95);
+    expect(eng.midfieldHoldSec).toBeGreaterThan(0.5);
+    expect(eng.gold).toBeGreaterThan(gold0);
+
+    // 3. Fortress Desperate Last-Stand triggers at <=42% HP exactly once per side
+    const engLs = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.4 });
+    engLs.units = [];
+    engLs.allyCastleHp = Math.floor(engLs.allyCastleMaxHp * 0.4);
+    engLs.step(0.05);
+    expect(engLs.allyFortressShieldTimer).toBeGreaterThan(0);
+    const reliefCount = engLs.units.filter((u) => u.team === 'ally' && !u.dead).length;
+    expect(reliefCount).toBeGreaterThan(0);
+    // Drain shield and verify it does NOT re-trigger
+    for (let i = 0; i < 110; i++) engLs.step(0.05);
+    expect(engLs.allyFortressShieldTimer).toBe(0);
+    engLs.allyCastleHp = Math.floor(engLs.allyCastleMaxHp * 0.35);
+    engLs.step(0.05);
+    expect(engLs.allyFortressShieldTimer).toBe(0);
+
+    // 4. Hard role counter: pike_phalanx (anti_cav) deals +50% and breaks charging cavalry
+    const engCnt = new BattleEngine({ stageId: 1, faction: 'human', save: createDefaultSave(), rng: () => 0.99 });
+    engCnt.units = [];
+    const pike = engCnt.spawnUnitById('pike_phalanx', 'ally', -0.8, 0)!;
+    const cav = engCnt.spawnUnitById('royal_cavalry', 'enemy', 0.8, 0)!;
+    cav.maxHp = 5000;
+    cav.hp = 5000;
+    cav.isCharging = true;
+    cav.attackCooldown = 99;
+    pike.attackCooldown = 0;
+    const cavHpBefore = cav.hp;
+    engCnt.step(0.05);
+    expect(cav.hp).toBeLessThan(cavHpBefore);
+    expect(cav.isCharging).toBe(false);
+
+    // 5. Dynamic battlefield event triggers cleanly past 26s
+    const engEv = new BattleEngine({ stageId: 1, faction: 'mixed', save: createDefaultSave(), rng: () => 0.4 });
+    for (let i = 0; i < 550; i++) engEv.step(0.05);
+    expect(engEv.timeSec).toBeGreaterThan(26);
+    expect(engEv.status).toBe('playing');
   });
 });

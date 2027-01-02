@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { BatchMode, BattleSnapshot } from '../core/types';
+import { BatchMode, BattleSnapshot, DeployLane } from '../core/types';
 import { ARMOR_TYPE_LABELS, calcUpgradeCost, computeEffectiveUnitStats, COUNTER_MATRIX, DAMAGE_TYPE_LABELS } from '../core/formulas';
 import { UNIT_LIST, UNIT_MAP } from '../data/units';
 import { TRAIT_LIST, TRAIT_MAP } from '../data/traits';
 
 type DockTab = 'summon' | 'upgrade' | 'codex';
+type FactionFilter = 'all' | 'human' | 'beast' | 'abyss' | 'mythic';
 
 const BATCH_OPTIONS: Array<{ value: BatchMode; label: string }> = [
   { value: 1, label: '×1队' },
@@ -13,10 +14,26 @@ const BATCH_OPTIONS: Array<{ value: BatchMode; label: string }> = [
   { value: 'max', label: '满编' },
 ];
 
+const LANE_OPTIONS: Array<{ value: DeployLane; label: string }> = [
+  { value: 'all', label: '全路' },
+  { value: 'north', label: '北翼' },
+  { value: 'mid', label: '中路' },
+  { value: 'south', label: '南翼' },
+];
+
+const FACTION_FILTERS: Array<{ value: FactionFilter; label: string }> = [
+  { value: 'all', label: '全部' },
+  { value: 'human', label: '圣辉' },
+  { value: 'beast', label: '兽潮' },
+  { value: 'abyss', label: '深渊' },
+  { value: 'mythic', label: 'T5王牌' },
+];
+
 interface CommandDockProps {
   snap: BattleSnapshot;
   portraits?: Record<string, string>;
   onSetBatchMode: (mode: BatchMode) => void;
+  onSetDeployLane: (lane: DeployLane) => void;
   onSummon: (defId: string) => void;
   onCardBlocked?: (reason: string) => void;
   onUpgrade: (defId: string) => void;
@@ -28,6 +45,7 @@ export const CommandDock: React.FC<CommandDockProps> = ({
   snap,
   portraits,
   onSetBatchMode,
+  onSetDeployLane,
   onSummon,
   onCardBlocked,
   onUpgrade,
@@ -36,6 +54,7 @@ export const CommandDock: React.FC<CommandDockProps> = ({
 }) => {
   const [tab, setTab] = useState<DockTab>('summon');
   const [codexSub, setCodexSub] = useState<'units' | 'traits' | 'matrix'>('units');
+  const [factionFilter, setFactionFilter] = useState<FactionFilter>('all');
   const [swapSlotIdx, setSwapSlotIdx] = useState<number>(7);
 
   const isUnlocked = (id: string) => {
@@ -45,7 +64,10 @@ export const CommandDock: React.FC<CommandDockProps> = ({
     return snap.era >= def.tier;
   };
 
-  const reservePool = UNIT_LIST.map((u) => u.id).filter((uid) => !snap.loadout.includes(uid));
+  const reservePool = UNIT_LIST
+    .filter((u) => !snap.loadout.includes(u.id) && (factionFilter === 'all' || u.faction === factionFilter))
+    .map((u) => u.id);
+  const filteredCodexList = UNIT_LIST.filter((u) => factionFilter === 'all' || u.faction === factionFilter);
 
   const getDisplayBatch = (defId: string): { mult: number; totalUnits: number; gold: number; soul: number } => {
     const def = UNIT_MAP[defId];
@@ -87,16 +109,31 @@ export const CommandDock: React.FC<CommandDockProps> = ({
           </button>
         </div>
 
-        <div className="batch-bar" role="group" aria-label="批量出兵倍率">
-          {BATCH_OPTIONS.map((opt) => (
-            <button
-              key={String(opt.value)}
-              className={`batch-btn ${snap.batchMode === opt.value ? 'active' : ''}`}
-              onClick={() => onSetBatchMode(opt.value)}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div className="dock-controls-group">
+          <div className="batch-bar lane-bar" role="group" aria-label="战术出兵路向">
+            {LANE_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                className={`batch-btn ${snap.deployLane === opt.value ? 'active' : ''}`}
+                style={snap.deployLane === opt.value ? { background: 'rgba(14,165,233,0.9)', color: '#0b1120' } : undefined}
+                onClick={() => onSetDeployLane(opt.value)}
+                title="指定下批方阵出兵路线"
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <div className="batch-bar" role="group" aria-label="批量出兵倍率">
+            {BATCH_OPTIONS.map((opt) => (
+              <button
+                key={String(opt.value)}
+                className={`batch-btn ${snap.batchMode === opt.value ? 'active' : ''}`}
+                onClick={() => onSetBatchMode(opt.value)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -234,7 +271,7 @@ export const CommandDock: React.FC<CommandDockProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button className={`hud-chip ${codexSub === 'units' ? 'active' : ''}`} onClick={() => setCodexSub('units')}>
-                自由编队 / 24兵种
+                自由编队 / {UNIT_LIST.length}兵种
               </button>
               <button className={`hud-chip ${codexSub === 'traits' ? 'active' : ''}`} onClick={() => setCodexSub('traits')}>
                 20 语义词条
@@ -246,6 +283,17 @@ export const CommandDock: React.FC<CommandDockProps> = ({
 
             {codexSub === 'units' && (
               <>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {FACTION_FILTERS.map((ff) => (
+                    <button
+                      key={ff.value}
+                      className={`hud-chip ${factionFilter === ff.value ? 'active' : ''}`}
+                      onClick={() => setFactionFilter(ff.value)}
+                    >
+                      {ff.label} ({ff.value === 'all' ? UNIT_LIST.length : UNIT_LIST.filter((u) => u.faction === ff.value).length})
+                    </button>
+                  ))}
+                </div>
                 <div className="row-card">
                   <div className="row-card-head">
                     <strong style={{ fontSize: 12, color: '#fde68a' }}>更换上阵出兵槽（点下方替补兵种换入槽 #{swapSlotIdx + 1}）</strong>
@@ -279,23 +327,28 @@ export const CommandDock: React.FC<CommandDockProps> = ({
                   </div>
                 </div>
                 <div className="list-grid cols-2">
-                  {UNIT_LIST.map((u) => (
+                  {filteredCodexList.map((u) => (
                     <button
                       key={u.id}
                       className="row-card"
-                      style={{ textAlign: 'left' }}
+                      style={{ textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8 }}
                       onClick={() => onInspect(u.id)}
                     >
-                      <div className="row-card-head">
-                        <strong style={{ color: u.accentColor, fontSize: 12 }}>
-                          {u.name} <span style={{ color: '#94a3b8', fontSize: 10 }}>T{u.tier} · {u.squadCount}人/队</span>
-                        </strong>
-                        <span style={{ fontSize: 10, color: '#fde68a' }}>
-                          {DAMAGE_TYPE_LABELS[u.damageType]} / {ARMOR_TYPE_LABELS[u.armorType]}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 10.5, color: '#cbd5e1' }}>
-                        HP {u.stats.maxHp} · ATK {u.stats.attack} · 射程 {u.stats.range}m · 甲 {u.stats.armor} / 抗 {u.stats.magicRes}
+                      {portraits?.[u.id] && (
+                        <img src={portraits[u.id]} alt={u.shortName} className="row-portrait" />
+                      )}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="row-card-head">
+                          <strong style={{ color: u.accentColor, fontSize: 12 }}>
+                            {u.name} <span style={{ color: '#94a3b8', fontSize: 10 }}>T{u.tier} · {u.squadCount}人/队</span>
+                          </strong>
+                          <span style={{ fontSize: 10, color: '#fde68a' }}>
+                            {DAMAGE_TYPE_LABELS[u.damageType]} / {ARMOR_TYPE_LABELS[u.armorType]}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 10.5, color: '#cbd5e1' }}>
+                          HP {u.stats.maxHp} · ATK {u.stats.attack} · 射程 {u.stats.range}m · 甲 {u.stats.armor} / 抗 {u.stats.magicRes}
+                        </div>
                       </div>
                     </button>
                   ))}

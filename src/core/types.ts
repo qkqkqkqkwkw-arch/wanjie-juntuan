@@ -10,6 +10,16 @@ export type OrientationMode = 'auto' | 'landscape' | 'portrait';
 export type BattleTheme = 'epic' | 'scifi';
 export type DamageNumberMode = 'off' | 'minimal' | 'full';
 export type BatchMode = 1 | 2 | 4 | 'max';
+export type DeployLane = 'all' | 'north' | 'mid' | 'south';
+export type BannerOwner = 'ally' | 'enemy' | 'neutral';
+export type CombatTag = 'anti_cav' | 'assassin' | 'anti_air' | 'artillery';
+
+export interface SynergyBadge {
+  id: string;
+  name: string;
+  bonusText: string;
+  color: string;
+}
 
 export type TraitId =
   | 'iron_wall'
@@ -70,6 +80,7 @@ export interface UnitDefinition {
   tier: 1 | 2 | 3 | 4 | 5;
   isMythic?: boolean;
   role: UnitRole;
+  combatTag?: CombatTag;
   damageType: DamageType;
   armorType: ArmorType;
   costGold: number;
@@ -224,6 +235,7 @@ export interface UnitInstance {
   name: string;
   team: Team;
   role: UnitRole;
+  combatTag?: CombatTag;
   damageType: DamageType;
   armorType: ArmorType;
   x: number; // battlefield axis: ally castle -30, enemy castle +30
@@ -308,7 +320,7 @@ export type BattleEvent =
   | { kind: 'drop'; drop: LootDrop }
   | { kind: 'pickup'; dropId: number; type: DropType; value: number; runeName?: string }
   | { kind: 'shake'; intensity: number }
-  | { kind: 'sfx'; sound: 'spawn' | 'hit' | 'crit' | 'blocked' | 'arrow' | 'magic' | 'breath' | 'lightning' | 'merge' | 'mythic' | 'drop' | 'coin' | 'era' | 'horn' | 'charge' | 'boss' | 'heal' | 'upgrade' | 'meteor' | 'victory' | 'defeat' | 'ui' };
+  | { kind: 'sfx'; x?: number; sound: 'spawn' | 'hit' | 'crit' | 'blocked' | 'arrow' | 'siege' | 'magic' | 'breath' | 'lightning' | 'merge' | 'mythic' | 'drop' | 'coin' | 'era' | 'horn' | 'charge' | 'boss' | 'heal' | 'upgrade' | 'meteor' | 'victory' | 'defeat' | 'ui' };
 
 export interface GlobalRunMods {
   atkPct: number;
@@ -342,6 +354,8 @@ export interface PersistentSave {
   battleTheme?: BattleTheme;
   damageNumbers?: DamageNumberMode;
   autoOrders?: boolean;
+  customDecks?: Partial<Record<FactionId, string[]>>;
+  bestRanks?: Record<number, string>;
 }
 
 export interface BattleSnapshot {
@@ -365,12 +379,20 @@ export interface BattleSnapshot {
   soul: number;
   cores: number;
   kills: number;
+  unitsLost: number;
   waveIndex: number;
   waveLabel: string;
   allyCastleHp: number;
   allyCastleMaxHp: number;
   enemyCastleHp: number;
   enemyCastleMaxHp: number;
+  allyFortressShieldTimer: number;
+  enemyFortressShieldTimer: number;
+  bannerControl: number; // -100..+100
+  bannerOwner: BannerOwner;
+  midfieldHoldSec: number;
+  deployLane: DeployLane;
+  activeSynergies: SynergyBadge[];
   frontlinePct: number;
   allyCount: number;
   enemyCount: number;

@@ -722,6 +722,133 @@ def forge_calamity_dragon():
             force_color_material(mat, (0.16, 0.26, 0.52, 1.0), metallic=0.64, roughness=0.28, emit_strength=0.0)
 
 
+def forge_horned_triceratops():
+    # Armored bronze-iron horned Triceratops with warm amber horn crest
+    # Quaternius Triceratops.glb stores a constant non-identity root pose quaternion
+    # (0.6035, 0.3685, -0.6035, -0.3685) outside keyframes; Blender glTF export resets
+    # unkeyed pose transforms to rest, pitching the dinosaur vertically. Key it into every action.
+    arm = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
+    if arm and "root" in arm.pose.bones:
+        pb = arm.pose.bones["root"]
+        root_q = pb.rotation_quaternion.copy()
+        if abs(root_q.w - 1.0) > 0.01 or abs(root_q.x) > 0.01 or abs(root_q.y) > 0.01 or abs(root_q.z) > 0.01:
+            for act in bpy.data.actions:
+                f0 = int(act.frame_range[0])
+                f1 = max(f0 + 1, int(act.frame_range[1]))
+                for idx in range(4):
+                    dp = 'pose.bones["root"].rotation_quaternion'
+                    fc = act.fcurves.find(dp, index=idx) or act.fcurves.new(dp, index=idx)
+                    fc.keyframe_points.insert(f0, root_q[idx], options={"FAST"})
+                    fc.keyframe_points.insert(f1, root_q[idx], options={"FAST"})
+                    for kp in fc.keyframe_points:
+                        kp.interpolation = "CONSTANT"
+            bpy.context.view_layer.update()
+
+    for mat in bpy.data.materials:
+        n = mat.name.lower()
+        if "light" in n:
+            force_color_material(mat, (0.86, 0.68, 0.36, 1.0), metallic=0.58, roughness=0.28,
+                                 emit_rgba=(0.98, 0.72, 0.24, 1.0), emit_strength=0.35)
+        elif "purple" in n:
+            force_color_material(mat, (0.56, 0.24, 0.14, 1.0), metallic=0.52, roughness=0.34, emit_strength=0.0)
+        else:
+            force_color_material(mat, (0.34, 0.28, 0.22, 1.0), metallic=0.56, roughness=0.36, emit_strength=0.0)
+
+
+def forge_velociraptor():
+    # Crimson-amber predator Velociraptor with obsidian dorsal stripes
+    for mat in bpy.data.materials:
+        n = mat.name.lower()
+        if "light" in n:
+            force_color_material(mat, (0.94, 0.58, 0.22, 1.0), metallic=0.34, roughness=0.32,
+                                 emit_rgba=(1.0, 0.48, 0.12, 1.0), emit_strength=0.28)
+        elif "black" in n:
+            force_color_material(mat, (0.16, 0.12, 0.16, 1.0), metallic=0.62, roughness=0.28, emit_strength=0.0)
+        else:
+            force_color_material(mat, (0.58, 0.16, 0.14, 1.0), metallic=0.38, roughness=0.34, emit_strength=0.0)
+
+
+def forge_giant_wasp():
+    # Obsidian-emerald giant venom wasp with glowing toxic stinger & translucent wings
+    for mat in bpy.data.materials:
+        n = mat.name.lower()
+        if "blue" in n:
+            force_color_material(mat, (0.32, 0.96, 0.78, 1.0), metallic=0.28, roughness=0.18,
+                                 emit_rgba=(0.18, 0.95, 0.68, 1.0), emit_strength=0.65)
+        elif "yellow" in n:
+            force_color_material(mat, (0.48, 1.0, 0.26, 1.0), metallic=0.35, roughness=0.24,
+                                 emit_rgba=(0.42, 0.96, 0.18, 1.0), emit_strength=0.95)
+        elif "orange" in n:
+            force_color_material(mat, (0.92, 0.68, 0.14, 1.0), metallic=0.52, roughness=0.28, emit_strength=0.0)
+        else:
+            force_color_material(mat, (0.12, 0.16, 0.18, 1.0), metallic=0.72, roughness=0.26, emit_strength=0.0)
+
+
+def forge_dread_bat():
+    # Dark crimson-violet shadow gargoyle bat with glowing magenta eyes
+    for mat in bpy.data.materials:
+        n = mat.name.lower()
+        if "eye" in n:
+            force_color_material(mat, (1.0, 0.18, 0.48, 1.0), metallic=0.0, roughness=0.12,
+                                 emit_rgba=(1.0, 0.14, 0.46, 1.0), emit_strength=2.2)
+        elif "belly" in n:
+            force_color_material(mat, (0.46, 0.16, 0.34, 1.0), metallic=0.36, roughness=0.36, emit_strength=0.0)
+        elif "nose" in n:
+            force_color_material(mat, (0.82, 0.24, 0.40, 1.0), metallic=0.22, roughness=0.30, emit_strength=0.0)
+        elif "black" in n:
+            force_color_material(mat, (0.14, 0.10, 0.22, 1.0), metallic=0.55, roughness=0.34, emit_strength=0.0)
+        else:
+            force_color_material(mat, (0.28, 0.16, 0.38, 1.0), metallic=0.44, roughness=0.32, emit_strength=0.0)
+
+
+def forge_plague_slime():
+    # Glossy toxic emerald plague slime with glowing lime eyes
+    for mat in bpy.data.materials:
+        n = mat.name.lower()
+        if "eye" in n:
+            force_color_material(mat, (0.98, 1.0, 0.32, 1.0), metallic=0.0, roughness=0.10,
+                                 emit_rgba=(0.92, 1.0, 0.20, 1.0), emit_strength=2.2)
+        else:
+            force_color_material(mat, (0.14, 0.72, 0.34, 1.0), metallic=0.18, roughness=0.18,
+                                 emit_rgba=(0.12, 0.68, 0.28, 1.0), emit_strength=0.42)
+
+
+def forge_artillery_walker():
+    # Imperial gunmetal-gold heavy bipedal siege artillery walker
+    for mat in bpy.data.materials:
+        n = mat.name.lower()
+        if "eye" in n or "green" in n:
+            force_color_material(mat, (0.24, 0.94, 1.0, 1.0), metallic=0.12, roughness=0.14,
+                                 emit_rgba=(0.20, 0.90, 1.0, 1.0), emit_strength=1.8)
+        elif "orange" in n or "edge" in n:
+            force_color_material(mat, (0.96, 0.74, 0.20, 1.0), metallic=0.82, roughness=0.24,
+                                 emit_rgba=(1.0, 0.68, 0.14, 1.0), emit_strength=0.45)
+        elif "dark" in n:
+            force_color_material(mat, (0.18, 0.22, 0.28, 1.0), metallic=0.76, roughness=0.30, emit_strength=0.0)
+        elif "light" in n:
+            force_color_material(mat, (0.76, 0.80, 0.88, 1.0), metallic=0.78, roughness=0.26, emit_strength=0.0)
+        else:
+            force_color_material(mat, (0.36, 0.44, 0.56, 1.0), metallic=0.74, roughness=0.28, emit_strength=0.0)
+
+
+def forge_frost_dragon():
+    # Glacial sapphire-ice crystal Frost Dragon with luminous cyan wings & eyes
+    for mat in bpy.data.materials:
+        n = mat.name.lower()
+        if "wing" in n:
+            force_color_material(mat, (0.48, 0.90, 1.0, 1.0), metallic=0.40, roughness=0.20,
+                                 emit_rgba=(0.36, 0.88, 1.0, 1.0), emit_strength=0.65)
+        elif "belly" in n:
+            force_color_material(mat, (0.76, 0.90, 0.98, 1.0), metallic=0.38, roughness=0.28, emit_strength=0.0)
+        elif "claw" in n:
+            force_color_material(mat, (0.88, 0.96, 1.0, 1.0), metallic=0.88, roughness=0.20, emit_strength=0.0)
+        elif "eye" in n:
+            force_color_material(mat, (0.72, 1.0, 1.0, 1.0), metallic=0.0, roughness=0.10,
+                                 emit_rgba=(0.56, 0.98, 1.0, 1.0), emit_strength=2.5)
+        else:
+            force_color_material(mat, (0.28, 0.56, 0.86, 1.0), metallic=0.58, roughness=0.26, emit_strength=0.0)
+
+
 # ============================================================
 # PROCEDURAL NEXT-GEN SCI-FI-FANTASY CITADELS (ZERO DRACO!)
 # ============================================================
@@ -892,6 +1019,13 @@ JOBS = [
     ("holy_dragon", "quaternius_monsters/Dragon.glb", 3.35, forge_holy_dragon, None, None, "Ivory-gold luminous Holy Dragon"),
     ("abyss_dragon", "quaternius_monsters/Dragon.glb", 3.45, forge_abyss_dragon, None, None, "Obsidian-crimson luminous Abyss Dragon"),
     ("calamity_dragon", "quaternius_monsters/Dragon.glb", 3.95, forge_calamity_dragon, None, None, "Azure-flame mythic Calamity Dragon"),
+    ("horned_triceratops", "dinosaurs_pack/Triceratops.glb", 2.38, forge_horned_triceratops, None, None, "Armored bronze-horn Triceratops"),
+    ("velociraptor", "dinosaurs_pack/Velociraptor.glb", 1.64, forge_velociraptor, None, None, "Crimson-amber armored Velociraptor"),
+    ("giant_wasp", "easy_enemies_pack/Wasp.glb", 1.78, forge_giant_wasp, None, None, "Obsidian-emerald giant venom Wasp"),
+    ("dread_bat", "quaternius_monsters/Bat.glb", 1.96, forge_dread_bat, None, None, "Abyss crimson-violet Gargoyle Bat"),
+    ("plague_slime", "quaternius_monsters/Slime.glb", 1.62, forge_plague_slime, None, None, "Toxic emerald Plague Slime"),
+    ("artillery_walker", "cyberpunk_pack/Enemy_Large_Gun.glb", 2.88, forge_artillery_walker, None, None, "Heavy bipedal siege artillery walker"),
+    ("frost_dragon", "quaternius_monsters/Dragon.glb", 3.72, forge_frost_dragon, None, None, "Glacial sapphire-ice Frost Dragon"),
     # Procedural Next-Gen Fortresses (zero Draco)
     ("fortress_ally", None, 5.8, None, None, build_ally_fortress, "Procedural Astral Titanium Citadel with geodesic dome"),
     ("fortress_enemy", None, 6.4, None, None, build_enemy_fortress, "Procedural Obsidian Abyss Reactor Citadel"),
@@ -899,7 +1033,7 @@ JOBS = [
     ("drop_gold", "rpg_items_pack/Coin_Star.glb", 0.76, None, None, None, "Gold coin drop"),
     ("drop_soul", "rpg_items_pack/Crystal1.glb", 0.88, None, None, None, "Soul crystal drop"),
     ("drop_core", "rpg_items_pack/Crystal3.glb", 0.98, None, None, None, "Fusion core drop"),
-    ("drop_rune", "rpg_items_pack/Scroll.glb", 0.86, None, None, None, "Rune scroll drop"),
+    ("drop_rune", "rpg_items_pack/Scroll.glb", 0.18, None, None, None, "Rune scroll drop"),
 ]
 
 COMPOUNDS = {
@@ -935,13 +1069,30 @@ COMPOUNDS = {
         "riderScale": 0.72,
         "targetHeight": 3.12,
     },
+    "raptor_rider": {
+        "mountModel": "velociraptor",
+        "riderModel": "barbarian",
+        "riderOffsetY": 0.98,
+        "riderOffsetZ": -0.05,
+        "riderScale": 0.65,
+        "targetHeight": 2.26,
+    },
+    "triceratops_chariot": {
+        "mountModel": "horned_triceratops",
+        "riderModel": "paladin",
+        "riderOffsetY": 1.48,
+        "riderOffsetZ": -0.06,
+        "riderScale": 0.72,
+        "targetHeight": 3.05,
+    },
 }
 
-# Enemy_2Legs* have FWD=(+1, 0, 0); rotate -PI/2 so local +Z is forward.
-# Verified further via QA close-up screenshots in Step 5.
+# Enemy_2Legs*, Wasp, and Slime have FWD=(+1, 0, 0); rotate -PI/2 so local +Z is forward.
 YAW_OFFSETS = {
     "skeleton_guard": -1.5708,
     "skeleton_minion": -1.5708,
+    "giant_wasp": -1.5708,
+    "plague_slime": -1.5708,
 }
 
 

@@ -93,6 +93,12 @@ export class BattleScene {
   private hadFloaters = false;
   private lastInstancedCount = -1;
   private midReactorRing: THREE.Mesh | null = null;
+  private midBannerGroup = new THREE.Group();
+  private midBannerRingMat: THREE.MeshBasicMaterial | null = null;
+  private midBannerOrbMat: THREE.MeshBasicMaterial | null = null;
+  private midBannerClothMat: THREE.MeshStandardMaterial | null = null;
+  private midBannerCloth: THREE.Mesh | null = null;
+  private lastBannerOwner: string = '';
   private obeliskCrystals: THREE.Mesh[] = [];
   private monoliths: THREE.Mesh[] = [];
   private dustPoints: THREE.Points | null = null;
@@ -244,11 +250,66 @@ export class BattleScene {
     this.scene.add(this.scifiEnvGroup);
     this.buildEpicEnvironment();
     this.buildScifiEnvironment();
+    this.buildMidfieldBanner();
+    this.scene.add(this.midBannerGroup);
     this.setBattleTheme(this.battleTheme);
 
     this.applyQuality(this.quality);
     this.vfx = new VfxManager(this.scene, this.registry);
     this.bindInputEvents();
+  }
+
+  private buildMidfieldBanner(): void {
+    const ringGeo = new THREE.RingGeometry(11.4, 12.2, 64);
+    ringGeo.rotateX(-Math.PI / 2);
+    this.midBannerRingMat = new THREE.MeshBasicMaterial({
+      color: '#facc15',
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(ringGeo, this.midBannerRingMat);
+    ring.position.y = 0.04;
+    this.midBannerGroup.add(ring);
+
+    const innerRingGeo = new THREE.RingGeometry(2.3, 2.75, 40);
+    innerRingGeo.rotateX(-Math.PI / 2);
+    const innerRing = new THREE.Mesh(innerRingGeo, this.midBannerRingMat);
+    innerRing.position.y = 0.05;
+    this.midBannerGroup.add(innerRing);
+
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#57534e', roughness: 0.85, metalness: 0.14 });
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.9, 0.55, 8), stoneMat);
+    plinth.position.y = 0.27;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    this.midBannerGroup.add(plinth);
+
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#d4a942', roughness: 0.28, metalness: 0.82 });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 7.2, 8), poleMat);
+    pole.position.y = 3.6;
+    pole.castShadow = true;
+    this.midBannerGroup.add(pole);
+
+    this.midBannerOrbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#facc15').multiplyScalar(1.3), toneMapped: false });
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 1), this.midBannerOrbMat);
+    orb.position.y = 7.45;
+    this.midBannerGroup.add(orb);
+
+    this.midBannerClothMat = new THREE.MeshStandardMaterial({
+      color: '#facc15',
+      roughness: 0.62,
+      metalness: 0.18,
+      emissive: '#a16207',
+      emissiveIntensity: 0.35,
+      side: THREE.DoubleSide,
+    });
+    const clothGeo = new THREE.PlaneGeometry(3.2, 1.65, 4, 1);
+    clothGeo.translate(1.6, 0, 0);
+    this.midBannerCloth = new THREE.Mesh(clothGeo, this.midBannerClothMat);
+    this.midBannerCloth.position.set(0.1, 6.2, 0);
+    this.midBannerGroup.add(this.midBannerCloth);
   }
 
   private markDirty(frames = 4): void {
@@ -1520,7 +1581,8 @@ export class BattleScene {
     let slashCount = 0;
     for (const ev of events) {
       if (ev.kind === 'sfx') {
-        this.audio.play(ev.sound);
+        const pan = ev.x !== undefined ? Math.max(-0.85, Math.min(0.85, ev.x / 62)) : 0;
+        this.audio.play(ev.sound, false, pan);
       } else if (ev.kind === 'shake') {
         this.shakeAmp = Math.max(this.shakeAmp, ev.intensity);
         if (ev.intensity >= 0.55) this.hitstopTimer = Math.max(this.hitstopTimer, 0.025);
@@ -1575,6 +1637,21 @@ export class BattleScene {
       simDt = 0;
     }
     this.elapsed += simDt;
+    const combatActive = dt > 0 && engine.status === 'playing';
+    this.audio.syncAmbience(combatActive, combatActive ? Math.min(1, engine.units.length / 180) : 0);
+
+    if (this.midBannerCloth) {
+      this.midBannerCloth.rotation.y = Math.sin(this.elapsed * 4.2) * 0.24;
+    }
+    if (engine.bannerOwner !== this.lastBannerOwner) {
+      this.lastBannerOwner = engine.bannerOwner;
+      const hex = engine.bannerOwner === 'ally' ? '#38bdf8' : engine.bannerOwner === 'enemy' ? '#f43f5e' : '#facc15';
+      this.midBannerRingMat?.color.set(hex);
+      this.midBannerOrbMat?.color.set(hex).multiplyScalar(1.3);
+      this.midBannerClothMat?.color.set(hex);
+      this.midBannerClothMat?.emissive.set(hex);
+      this.markDirty(2);
+    }
 
     if (this.epicSkyMat) this.epicSkyMat.uniforms.uTime.value = this.elapsed;
     if (this.scifiSkyMat) this.scifiSkyMat.uniforms.uTime.value = this.elapsed;
@@ -1858,6 +1935,7 @@ export class BattleScene {
   }
 
   public clearUnits(): void {
+    this.audio.syncAmbience(false, 0);
     for (const vis of this.visuals.values()) {
       this.scene.remove(vis.root);
       vis.dispose();
@@ -1875,6 +1953,7 @@ export class BattleScene {
   }
 
   public dispose(): void {
+    this.audio.syncAmbience(false, 0);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.clearUnits();

@@ -56,7 +56,13 @@ const ORGANIC_SMOOTH_IDS = new Set([
   'holy_dragon',
   'abyss_dragon',
   'calamity_dragon',
+  'frost_dragon',
   'behemoth',
+  'horned_triceratops',
+  'velociraptor',
+  'giant_wasp',
+  'dread_bat',
+  'plague_slime',
   'spider',
   'horse_white',
   'horse_dark',
@@ -293,7 +299,7 @@ export class ModelRegistry {
       this.loadSingle(modelId);
       return this.createFallback(accentColor);
     }
-    return this.buildFromCached(cached, castShadow);
+    return this.buildFromCached(cached, castShadow, accentColor);
   }
 
   private instantiateCompound(comp: CompoundEntry, accentColor: string, castShadow: boolean): InstantiatedModel {
@@ -306,8 +312,8 @@ export class ModelRegistry {
     }
 
     const root = new THREE.Group();
-    const mountInst = this.buildFromCached(mountCached, castShadow);
-    const riderInst = this.buildFromCached(riderCached, castShadow);
+    const mountInst = this.buildFromCached(mountCached, castShadow, accentColor);
+    const riderInst = this.buildFromCached(riderCached, castShadow, accentColor);
     riderInst.root.scale.setScalar(comp.riderScale);
     riderInst.root.position.set(0, comp.riderOffsetY, comp.riderOffsetZ);
 
@@ -328,7 +334,7 @@ export class ModelRegistry {
     };
   }
 
-  private buildFromCached(cached: CachedGltf, castShadow: boolean): InstantiatedModel {
+  private buildFromCached(cached: CachedGltf, castShadow: boolean, accentColor?: string): InstantiatedModel {
     const clone = SkeletonUtils.clone(cached.gltf.scene);
     clone.scale.setScalar(cached.normScale);
     clone.position.y = cached.groundOffsetY;
@@ -336,6 +342,7 @@ export class ModelRegistry {
       clone.rotation.y = cached.yawOffset;
     }
 
+    const tintCol = accentColor ? new THREE.Color(accentColor) : null;
     const materials: THREE.MeshStandardMaterial[] = [];
     clone.traverse((child) => {
       const mesh = child as THREE.Mesh;
@@ -363,6 +370,8 @@ export class ModelRegistry {
                 cm.color.setHex(0xff4a10);
                 cm.emissive.setHex(0xff2c08);
                 cm.emissiveIntensity = 3.2;
+              } else if (tintCol) {
+                cm.color.lerp(tintCol, 0.16);
               }
               materials.push(cm);
             }

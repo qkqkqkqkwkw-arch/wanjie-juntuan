@@ -7,6 +7,15 @@ export const SKINNED_TITAN_MODELS = new Set([
   'demon_bull',
   'behemoth',
   'triceratops',
+  'horned_triceratops',
+  'velociraptor',
+  'giant_wasp',
+  'dread_bat',
+  'plague_slime',
+  'artillery_walker',
+  'frost_dragon',
+  'raptor_rider',
+  'triceratops_chariot',
   'mech_holy',
   'mech_astral',
   'mech_lich',
@@ -222,28 +231,109 @@ function getPalette(defId: string, modelId: string, team: 'ally' | 'enemy'): Pal
       ? { armor: 0x7c8a9e, trim: 0x38bdf8, plume: 0x60a5fa, cape: 0x334155, weapon: 0x94a3b8, shield: 0x334155, mount: 0x475569, banner: 0x3b82f6 }
       : { armor: 0x9aa2b0, trim: 0xa855f7, plume: 0x9333ea, cape: 0x3b0764, weapon: 0x64748b, shield: 0x3b0764, mount: 0x334155, banner: 0x7e22ce };
   }
+  if (defId === 'pike_phalanx' || modelId === 'pike_infantry') {
+    return isAlly
+      ? { armor: 0x7d95b5, trim: 0xeab308, plume: 0x0ea5e9, cape: 0x1e3a8a, weapon: 0xe2e8f0, shield: 0x1e40af, mount: 0x64748b, banner: 0x0284c7 }
+      : { armor: 0x4b5563, trim: 0xb91c1c, plume: 0xef4444, cape: 0x7f1d1d, weapon: 0xcbd5e1, shield: 0x450a0a, mount: 0x334155, banner: 0xb91c1c };
+  }
+  if (defId === 'heavy_crossbow' || modelId === 'crossbow_corps') {
+    return isAlly
+      ? { armor: 0x3f6b8a, trim: 0xf59e0b, plume: 0x38bdf8, cape: 0x1e3a8a, weapon: 0xd9a05b, shield: 0x1d4ed8, mount: 0x64748b, banner: 0x2563eb }
+      : { armor: 0x4b3b52, trim: 0xc026d3, plume: 0xe879f9, cape: 0x3b0764, weapon: 0x94a3b8, shield: 0x581c87, mount: 0x334155, banner: 0x9333ea };
+  }
+  if (defId === 'siege_hammer' || modelId === 'hammer_guard') {
+    return isAlly
+      ? { armor: 0x64748b, trim: 0xfbbf24, plume: 0xf59e0b, cape: 0x7c2d12, weapon: 0xcbd5e1, shield: 0xd97706, mount: 0x475569, banner: 0xf59e0b }
+      : { armor: 0x3f3f46, trim: 0xf97316, plume: 0xef4444, cape: 0x450a0a, weapon: 0x94a3b8, shield: 0x7f1d1d, mount: 0x27272a, banner: 0xdc2626 };
+  }
+  if (defId === 'battle_cleric' || modelId === 'battle_cleric') {
+    return isAlly
+      ? { armor: 0xe2e8f0, trim: 0xfacc15, plume: 0x38bdf8, cape: 0xfef3c7, weapon: 0xfde047, shield: 0x38bdf8, mount: 0xf1f5f9, banner: 0xfacc15 }
+      : { armor: 0x3b2f4a, trim: 0xf43f5e, plume: 0xfb7185, cape: 0x581c87, weapon: 0xf43f5e, shield: 0x4c1d95, mount: 0x334155, banner: 0xe11d48 };
+  }
+  if (defId === 'pegasus_lancer' || modelId === 'pegasus_lancer') {
+    return isAlly
+      ? { armor: 0xe2e8f0, trim: 0x38bdf8, plume: 0xfacc15, cape: 0x0284c7, weapon: 0xf8fafc, shield: 0xeab308, mount: 0xf1f5f9, banner: 0x38bdf8 }
+      : { armor: 0x334155, trim: 0xf43f5e, plume: 0xfb7185, cape: 0x450a0a, weapon: 0xe2e8f0, shield: 0x991b1b, mount: 0x27272a, banner: 0xe11d48 };
+  }
+  if (defId === 'javelin_hunter' || modelId === 'javelin_hunter') {
+    return isAlly
+      ? { armor: 0x78593c, trim: 0x10b981, plume: 0x34d399, cape: 0x14532d, weapon: 0xd1b36b, shield: 0x15803d, mount: 0x6b5344, banner: 0x10b981 }
+      : { armor: 0x5e342a, trim: 0xf59e0b, plume: 0xfb923c, cape: 0x7c2d12, weapon: 0xb45309, shield: 0x7c2d12, mount: 0x4a3731, banner: 0xea580c };
+  }
+  if (defId === 'flame_shaman' || modelId === 'flame_shaman') {
+    return isAlly
+      ? { armor: 0x7c2d12, trim: 0xfb923c, plume: 0xfacc15, cape: 0xb91c1c, weapon: 0xf97316, shield: 0x9a3412, mount: 0x573b33, banner: 0xf97316 }
+      : { armor: 0x450a0a, trim: 0xf43f5e, plume: 0xfb923c, cape: 0x7f1d1d, weapon: 0xfb7185, shield: 0x7f1d1d, mount: 0x3c2924, banner: 0xe11d48 };
+  }
+  if (defId === 'shadow_assassin' || modelId === 'shadow_assassin') {
+    return isAlly
+      ? { armor: 0x1e293b, trim: 0x38bdf8, plume: 0x06b6d4, cape: 0x0f172a, weapon: 0x7dd3fc, shield: 0x0f172a, mount: 0x1e293b, banner: 0x06b6d4 }
+      : { armor: 0x1f142b, trim: 0xe11d48, plume: 0xf43f5e, cape: 0x09060e, weapon: 0xfda4af, shield: 0x1e1b4b, mount: 0x1e1b4b, banner: 0xbe123c };
+  }
+  if (defId === 'blood_reaper' || modelId === 'blood_reaper') {
+    return isAlly
+      ? { armor: 0x3b1728, trim: 0xf43f5e, plume: 0xfb7185, cape: 0x881337, weapon: 0xe2e8f0, shield: 0x4c0519, mount: 0x2d1624, banner: 0xe11d48 }
+      : { armor: 0x2a0f1f, trim: 0xec4899, plume: 0xf43f5e, cape: 0x4c0519, weapon: 0xfda4af, shield: 0x4c0519, mount: 0x24121d, banner: 0xbe123c };
+  }
+  if (defId === 'plague_alchemist' || modelId === 'plague_alchemist') {
+    return isAlly
+      ? { armor: 0x1f3a34, trim: 0x4ade80, plume: 0x22c55e, cape: 0x14532d, weapon: 0x86efac, shield: 0x166534, mount: 0x1f2937, banner: 0x16a34a }
+      : { armor: 0x1e2c26, trim: 0xa3e635, plume: 0x84cc16, cape: 0x1a2e05, weapon: 0xbef264, shield: 0x365314, mount: 0x1f2937, banner: 0x65a30d };
+  }
+  if (defId === 'seraph_valkyrie' || modelId === 'seraph_valkyrie') {
+    return isAlly
+      ? { armor: 0xf8fafc, trim: 0xfacc15, plume: 0xfffbeb, cape: 0x2563eb, weapon: 0xfde047, shield: 0xf59e0b, mount: 0xf8fafc, banner: 0xfacc15 }
+      : { armor: 0x3f2e3e, trim: 0xf43f5e, plume: 0xfda4af, cape: 0x7f1d1d, weapon: 0xfb7185, shield: 0x9f1239, mount: 0x2d1e2f, banner: 0xe11d48 };
+  }
+  if (defId === 'reaper_sovereign' || modelId === 'reaper_sovereign') {
+    return isAlly
+      ? { armor: 0x1e152c, trim: 0xe879f9, plume: 0x38bdf8, cape: 0x4c1d95, weapon: 0xf0abfc, shield: 0x3b0764, mount: 0x1e152c, banner: 0xc026d3 }
+      : { armor: 0x140d1e, trim: 0xf43f5e, plume: 0xe879f9, cape: 0x3b0764, weapon: 0xfb7185, shield: 0x4c0519, mount: 0x140d1e, banner: 0xbe123c };
+  }
   return isAlly
     ? { armor: 0x8da0b8, trim: 0x38bdf8, plume: 0x0ea5e9, cape: 0x1e3a8a, weapon: 0xe2e8f0, shield: 0x0369a1, mount: 0x475569, banner: 0x0284c7 }
     : { armor: 0x9c98a6, trim: 0x7e22ce, plume: 0x9333ea, cape: 0x3f1d45, weapon: 0x94a3b8, shield: 0x3b1f47, mount: 0x334155, banner: 0x7e22ce };
 }
 
-type WeaponKind = 'sword' | 'halberd' | 'axe' | 'dualaxe' | 'lance' | 'bow' | 'staff';
+type WeaponKind = 'sword' | 'halberd' | 'axe' | 'dualaxe' | 'lance' | 'bow' | 'staff' | 'pike' | 'crossbow' | 'hammer' | 'scythe' | 'dual_dagger';
+type HeadStyle = 'plume' | 'horns' | 'crown';
 
-function classifyUnitVisual(defId: string, modelId: string): { weapon: WeaponKind; hasShield: boolean; hasCape: boolean; mount: 'none' | 'horse' | 'wolf' } {
-  if (defId === 'royal_cavalry' || modelId === 'royal_cavalry') return { weapon: 'lance', hasShield: true, hasCape: true, mount: 'horse' };
-  if (defId === 'hell_knight' || modelId === 'hell_knight' || defId === 'hell_charger' || modelId === 'hell_charger') return { weapon: 'lance', hasShield: true, hasCape: true, mount: 'horse' };
-  if (defId === 'wolf_rider' || modelId === 'wolf_rider') return { weapon: 'axe', hasShield: false, hasCape: true, mount: 'wolf' };
-  if (defId === 'paladin' || modelId === 'paladin') return { weapon: 'halberd', hasShield: false, hasCape: true, mount: 'none' };
-  if (defId === 'berserker_orc' || modelId === 'barbarian') return { weapon: 'dualaxe', hasShield: false, hasCape: false, mount: 'none' };
-  if (defId === 'longbow_ranger' || modelId === 'ranger') return { weapon: 'bow', hasShield: false, hasCape: true, mount: 'none' };
-  if (defId === 'skeleton_archer' || modelId === 'skeleton_archer') return { weapon: 'bow', hasShield: false, hasCape: false, mount: 'none' };
-  if (defId === 'archmage' || modelId === 'archmage' || defId === 'necromancer' || modelId === 'necromancer') return { weapon: 'staff', hasShield: false, hasCape: true, mount: 'none' };
-  if (defId === 'skeleton_minion' || modelId === 'skeleton_minion') return { weapon: 'sword', hasShield: false, hasCape: false, mount: 'none' };
-  return { weapon: 'sword', hasShield: true, hasCape: false, mount: 'none' };
+function classifyUnitVisual(defId: string, modelId: string): {
+  weapon: WeaponKind;
+  hasShield: boolean;
+  hasCape: boolean;
+  mount: 'none' | 'horse' | 'wolf';
+  headStyle: HeadStyle;
+  hasWings: boolean;
+} {
+  if (defId === 'pegasus_lancer' || modelId === 'pegasus_lancer') return { weapon: 'lance', hasShield: true, hasCape: true, mount: 'horse', headStyle: 'crown', hasWings: true };
+  if (defId === 'royal_cavalry' || modelId === 'royal_cavalry') return { weapon: 'lance', hasShield: true, hasCape: true, mount: 'horse', headStyle: 'plume', hasWings: false };
+  if (defId === 'hell_knight' || modelId === 'hell_knight' || defId === 'hell_charger' || modelId === 'hell_charger') return { weapon: 'lance', hasShield: true, hasCape: true, mount: 'horse', headStyle: 'horns', hasWings: false };
+  if (defId === 'wolf_rider' || modelId === 'wolf_rider') return { weapon: 'axe', hasShield: false, hasCape: true, mount: 'wolf', headStyle: 'horns', hasWings: false };
+  if (defId === 'seraph_valkyrie' || modelId === 'seraph_valkyrie') return { weapon: 'sword', hasShield: true, hasCape: true, mount: 'none', headStyle: 'crown', hasWings: true };
+  if (defId === 'reaper_sovereign' || modelId === 'reaper_sovereign') return { weapon: 'scythe', hasShield: false, hasCape: true, mount: 'none', headStyle: 'horns', hasWings: true };
+  if (defId === 'pike_phalanx' || modelId === 'pike_infantry') return { weapon: 'pike', hasShield: true, hasCape: false, mount: 'none', headStyle: 'plume', hasWings: false };
+  if (defId === 'heavy_crossbow' || modelId === 'crossbow_corps') return { weapon: 'crossbow', hasShield: false, hasCape: true, mount: 'none', headStyle: 'plume', hasWings: false };
+  if (defId === 'siege_hammer' || modelId === 'hammer_guard') return { weapon: 'hammer', hasShield: false, hasCape: true, mount: 'none', headStyle: 'plume', hasWings: false };
+  if (defId === 'battle_cleric' || modelId === 'battle_cleric') return { weapon: 'staff', hasShield: true, hasCape: true, mount: 'none', headStyle: 'crown', hasWings: false };
+  if (defId === 'javelin_hunter' || modelId === 'javelin_hunter') return { weapon: 'pike', hasShield: false, hasCape: true, mount: 'none', headStyle: 'horns', hasWings: false };
+  if (defId === 'flame_shaman' || modelId === 'flame_shaman') return { weapon: 'staff', hasShield: false, hasCape: true, mount: 'none', headStyle: 'horns', hasWings: false };
+  if (defId === 'shadow_assassin' || modelId === 'shadow_assassin') return { weapon: 'dual_dagger', hasShield: false, hasCape: true, mount: 'none', headStyle: 'plume', hasWings: false };
+  if (defId === 'blood_reaper' || modelId === 'blood_reaper') return { weapon: 'scythe', hasShield: false, hasCape: true, mount: 'none', headStyle: 'horns', hasWings: false };
+  if (defId === 'plague_alchemist' || modelId === 'plague_alchemist') return { weapon: 'staff', hasShield: false, hasCape: true, mount: 'none', headStyle: 'horns', hasWings: false };
+  if (defId === 'paladin' || modelId === 'paladin') return { weapon: 'halberd', hasShield: false, hasCape: true, mount: 'none', headStyle: 'crown', hasWings: false };
+  if (defId === 'berserker_orc' || modelId === 'barbarian') return { weapon: 'dualaxe', hasShield: false, hasCape: false, mount: 'none', headStyle: 'horns', hasWings: false };
+  if (defId === 'longbow_ranger' || modelId === 'ranger') return { weapon: 'bow', hasShield: false, hasCape: true, mount: 'none', headStyle: 'plume', hasWings: false };
+  if (defId === 'skeleton_archer' || modelId === 'skeleton_archer') return { weapon: 'bow', hasShield: false, hasCape: false, mount: 'none', headStyle: 'horns', hasWings: false };
+  if (defId === 'archmage' || modelId === 'archmage') return { weapon: 'staff', hasShield: false, hasCape: true, mount: 'none', headStyle: 'crown', hasWings: false };
+  if (defId === 'necromancer' || modelId === 'necromancer') return { weapon: 'staff', hasShield: false, hasCape: true, mount: 'none', headStyle: 'horns', hasWings: false };
+  if (defId === 'skeleton_minion' || modelId === 'skeleton_minion') return { weapon: 'sword', hasShield: false, hasCape: false, mount: 'none', headStyle: 'horns', hasWings: false };
+  return { weapon: 'sword', hasShield: true, hasCape: false, mount: 'none', headStyle: 'plume', hasWings: false };
 }
 
 function buildSculptedGeos() {
-  // Smooth anatomical armored cuirass (LatheGeometry + rounded shoulder pauldrons + gorget)
+  // Smooth anatomical armored cuirass (LatheGeometry + double-layered pauldrons + breastplate ridge + hip tassets)
   const torsoPts = [
     new THREE.Vector2(0.01, -0.06),
     new THREE.Vector2(0.28, -0.06),
@@ -258,13 +348,21 @@ function buildSculptedGeos() {
   cuirass.scale(1.06, 1.0, 0.72);
   const torso = safeMerge([
     cuirass,
-    sphAt(0.16, 10, 6, -0.32, 0.48, 0, 1.15, 0.88, 1.0, 0, 0, 0.25), // rounded left pauldron
-    sphAt(0.16, 10, 6, 0.32, 0.48, 0, 1.15, 0.88, 1.0, 0, 0, -0.25), // rounded right pauldron
-    cylAt(0.24, 0.26, 0.11, 10, 0, 0.03, 0, 0, 0, 0),               // belt & fauld rim
-    cylAt(0.15, 0.19, 0.08, 10, 0, 0.60, 0),                        // gorget collar
+    boxAt(0.09, 0.40, 0.09, 0, 0.34, 0.19, 0.08, 0, 0),              // breastplate central ridge
+    boxAt(0.16, 0.10, 0.06, 0, 0.46, 0.20, 0.12, 0, 0),              // upper chest crest plate
+    boxAt(0.12, 0.34, 0.08, 0, 0.34, -0.17, -0.06, 0, 0),            // backplate spine ridge
+    sphAt(0.17, 10, 6, -0.32, 0.49, 0, 1.18, 0.88, 1.04, 0, 0, 0.28), // outer left pauldron
+    sphAt(0.13, 8, 5, -0.38, 0.36, 0, 1.05, 0.82, 0.96, 0, 0, 0.35),  // lower layered left pauldron
+    sphAt(0.17, 10, 6, 0.32, 0.49, 0, 1.18, 0.88, 1.04, 0, 0, -0.28), // outer right pauldron
+    sphAt(0.13, 8, 5, 0.38, 0.36, 0, 1.05, 0.82, 0.96, 0, 0, -0.35),  // lower layered right pauldron
+    cylAt(0.24, 0.26, 0.11, 10, 0, 0.03, 0, 0, 0, 0),                // belt & fauld rim
+    boxAt(0.14, 0.09, 0.06, 0, 0.04, 0.23),                          // belt buckle
+    boxAt(0.18, 0.24, 0.05, -0.19, -0.10, 0.13, -0.16, 0.22, 0.16),  // left angled hip tasset
+    boxAt(0.18, 0.24, 0.05, 0.19, -0.10, 0.13, -0.16, -0.22, -0.16), // right angled hip tasset
+    cylAt(0.15, 0.19, 0.08, 10, 0, 0.60, 0),                         // gorget collar
   ]);
 
-  // Smooth domed medieval sallet / barbute helm
+  // Smooth domed medieval sallet / barbute helm with visor brow, cheekguards & eye-slit relief
   const helmPts = [
     new THREE.Vector2(0.01, 0.0),
     new THREE.Vector2(0.18, 0.0),
@@ -276,14 +374,35 @@ function buildSculptedGeos() {
   const helmBowl = new THREE.LatheGeometry(helmPts, 10);
   const helm = safeMerge([
     helmBowl,
-    cylAt(0.205, 0.225, 0.045, 10, 0, 0.17, 0.02, 0.15, 0, 0),     // sculpted visor brim
-    boxAt(0.12, 0.16, 0.08, 0, 0.10, 0.17, 0.08, 0, 0),             // nasal faceguard
+    cylAt(0.205, 0.225, 0.045, 10, 0, 0.17, 0.02, 0.15, 0, 0),      // sculpted visor brim
+    boxAt(0.22, 0.055, 0.06, 0, 0.20, 0.17, 0.12, 0, 0),            // brow ridge
+    boxAt(0.075, 0.16, 0.09, -0.12, 0.09, 0.14, 0.06, -0.35, 0),    // left cheekguard
+    boxAt(0.075, 0.16, 0.09, 0.12, 0.09, 0.14, 0.06, 0.35, 0),      // right cheekguard
+    boxAt(0.06, 0.15, 0.08, 0, 0.10, 0.185, 0.08, 0, 0),            // nasal bar
   ]);
 
   // Flowing helmet crest plume
   const plume = safeMerge([
     capAt(0.048, 0.18, 4, 6, 0, 0.08, -0.05, 1.25, 0, 0, 0.8, 1, 1),
     coneAt(0.052, 0.20, 6, 0, 0.03, -0.23, -1.45, 0, 0),
+  ]);
+
+  // Twin curved demon/viking war-horns for beast & abyss legions
+  const horns = safeMerge([
+    coneAt(0.048, 0.34, 6, -0.20, 0.08, 0.02, 0.24, 0, 0.68),
+    coneAt(0.048, 0.34, 6, 0.20, 0.08, 0.02, 0.24, 0, -0.68),
+    coneAt(0.028, 0.22, 5, -0.34, 0.22, 0.09, 0.42, 0, 0.26),
+    coneAt(0.028, 0.22, 5, 0.34, 0.22, 0.09, 0.42, 0, -0.26),
+  ]);
+
+  // Radiant halo crown for paladins, clerics, pegasus lancers & seraphs
+  const crown = safeMerge([
+    cylAt(0.20, 0.19, 0.06, 8, 0, -0.04, 0),
+    coneAt(0.038, 0.22, 4, 0, 0.08, 0.16, 0.12, 0, 0),
+    coneAt(0.032, 0.17, 4, -0.14, 0.06, 0.08, 0.10, 0, 0.22),
+    coneAt(0.032, 0.17, 4, 0.14, 0.06, 0.08, 0.10, 0, -0.22),
+    coneAt(0.028, 0.14, 4, -0.16, 0.05, -0.08, -0.10, 0, 0.28),
+    coneAt(0.028, 0.14, 4, 0.16, 0.05, -0.08, -0.10, 0, -0.28),
   ]);
 
   // Tapered draped mantle cloak with smooth shoulder rounding
@@ -293,28 +412,36 @@ function buildSculptedGeos() {
     boxAt(0.42, 0.42, 0.035, 0, -0.56, -0.025, 0.08, 0, 0),
   ]);
 
+  // Sculpted single articulated wing (mirrored left/right in sync for rhythmic flapping!)
+  const wings = safeMerge([
+    boxAt(0.56, 0.10, 0.08, 0.28, 0.14, -0.02, 0, 0, 0.26),           // primary spar
+    boxAt(0.52, 0.42, 0.032, 0.34, 0.02, -0.05, 0.08, -0.08, 0.18),   // upper covert feathers
+    boxAt(0.68, 0.26, 0.026, 0.62, 0.10, -0.07, 0.08, -0.12, 0.28),   // primary flight feathers
+    boxAt(0.44, 0.26, 0.024, 0.48, -0.18, -0.07, 0.08, -0.10, 0.02),  // lower secondary feathers
+  ]);
+
   // Articulated arm: shoulder pivot (0,0,0) -> elbow (0,-0.26,0.03) -> gauntlet wrist (0,-0.47,0.22)
   const arm = safeMerge([
-    sphAt(0.085, 8, 6, 0, -0.01, 0),                                // shoulder joint ball
-    capAt(0.072, 0.16, 4, 7, 0, -0.14, 0.015, -0.11, 0, 0),         // upper arm
-    sphAt(0.076, 8, 6, 0, -0.26, 0.03),                             // elbow cop
-    capAt(0.062, 0.17, 4, 7, 0, -0.37, 0.125, -0.78, 0, 0),         // vambrace forearm
-    sphAt(0.072, 8, 6, 0, HAND_GRIP_Y, HAND_GRIP_Z),                // armored gauntlet fist
+    sphAt(0.085, 8, 6, 0, -0.01, 0),
+    capAt(0.072, 0.16, 4, 7, 0, -0.14, 0.015, -0.11, 0, 0),
+    sphAt(0.076, 8, 6, 0, -0.26, 0.03),
+    capAt(0.062, 0.17, 4, 7, 0, -0.37, 0.125, -0.78, 0, 0),
+    sphAt(0.072, 8, 6, 0, HAND_GRIP_Y, HAND_GRIP_Z),
   ]);
 
   // Smooth sculpted leg: hip pivot (0,0,0) -> boot sole y=-0.56
   const leg = safeMerge([
-    capAt(0.088, 0.16, 4, 7, 0, -0.15, 0),                          // thigh cuisse
-    sphAt(0.09, 8, 6, 0, -0.28, 0.02),                              // poleyn knee cop
-    capAt(0.072, 0.16, 4, 7, 0, -0.40, 0),                          // shin greave
-    boxAt(0.15, 0.10, 0.24, 0, -0.51, 0.05),                        // sabaton boot (bottom -0.56)
+    capAt(0.088, 0.16, 4, 7, 0, -0.15, 0),
+    sphAt(0.09, 8, 6, 0, -0.28, 0.02),
+    capAt(0.072, 0.16, 4, 7, 0, -0.40, 0),
+    boxAt(0.15, 0.10, 0.24, 0, -0.51, 0.05),
   ]);
 
   const sword = safeMerge([
-    cylAt(0.028, 0.028, 0.22, 6, 0, 0.02, 0),                       // grip
-    boxAt(0.28, 0.048, 0.08, 0, 0.14, 0),                           // crossguard
-    boxAt(0.082, 0.88, 0.03, 0, 0.60, 0),                           // blade
-    coneAt(0.052, 0.22, 4, 0, 1.14, 0, 0, Math.PI / 4, 0),          // tip
+    cylAt(0.028, 0.028, 0.22, 6, 0, 0.02, 0),
+    boxAt(0.28, 0.048, 0.08, 0, 0.14, 0),
+    boxAt(0.082, 0.88, 0.03, 0, 0.60, 0),
+    coneAt(0.052, 0.22, 4, 0, 1.14, 0, 0, Math.PI / 4, 0),
   ]);
 
   const halberd = safeMerge([
@@ -335,6 +462,46 @@ function buildSculptedGeos() {
     boxAt(0.02, 0.22, 0.56, 0, -0.14, 1.72),
   ]);
 
+  // 3.35m Anti-Cavalry Phalanx Pike with cross-wing lugs, steel leaf blade & tassel
+  const pike = safeMerge([
+    cylAt(0.024, 0.030, 3.15, 7, 0, 0, 1.12, Math.PI / 2, 0, 0),
+    boxAt(0.22, 0.04, 0.06, 0, 0, 2.48),
+    coneAt(0.055, 0.56, 4, 0, 0, 2.92, Math.PI / 2, Math.PI / 4, 0),
+    boxAt(0.03, 0.14, 0.18, 0, -0.08, 2.38),
+  ]);
+
+  // Heavy Arbalest Crossbow with timber stock, steel prod & bolt rail
+  const crossbow = safeMerge([
+    boxAt(0.09, 0.10, 0.86, 0, 0.02, 0.26),
+    boxAt(0.76, 0.055, 0.075, 0, 0.04, 0.58),
+    boxAt(0.025, 0.035, 0.68, 0, 0.09, 0.34),
+    cylAt(0.06, 0.06, 0.04, 8, 0, 0.02, 0.72, Math.PI / 2, 0, 0),
+  ]);
+
+  // Two-handed Siege Warhammer with flanged steel block & armor-piercing rear spike
+  const hammer = safeMerge([
+    cylAt(0.032, 0.038, 1.68, 8, 0, 0.56, 0),
+    boxAt(0.24, 0.28, 0.44, 0, 1.28, 0.04),
+    coneAt(0.08, 0.32, 4, 0, 1.28, -0.34, -Math.PI / 2, 0, 0),
+    boxAt(0.28, 0.32, 0.08, 0, 1.28, 0.25),
+  ]);
+
+  // Grim Reaper Curved War-Scythe
+  const scythe = safeMerge([
+    cylAt(0.028, 0.034, 2.15, 8, 0, 0.78, 0),
+    boxAt(0.045, 0.14, 0.56, 0, 1.80, 0.26, 0.12, 0, 0),
+    boxAt(0.04, 0.11, 0.48, 0, 1.70, 0.70, 0.42, 0, 0),
+    coneAt(0.048, 0.36, 4, 0, 1.50, 1.00, 1.98, 0, 0),
+  ]);
+
+  // Dual curved Assassin Crescent Dagger
+  const dagger = safeMerge([
+    cylAt(0.022, 0.024, 0.18, 6, 0, 0.02, 0),
+    boxAt(0.14, 0.034, 0.055, 0, 0.12, 0),
+    boxAt(0.06, 0.42, 0.024, 0, 0.34, 0.03, 0.12, 0, 0),
+    coneAt(0.042, 0.22, 4, 0, 0.62, 0.08, 0.28, Math.PI / 4, 0),
+  ]);
+
   const bow = safeMerge([
     capAt(0.032, 0.44, 3, 6, 0, 0.26, 0.12, -0.34, 0, 0),
     capAt(0.032, 0.44, 3, 6, 0, -0.26, 0.12, 0.34, 0, 0),
@@ -350,16 +517,16 @@ function buildSculptedGeos() {
   const shield = safeMerge([
     boxAt(0.46, 0.66, 0.07, 0, 0.08, 0),
     coneAt(0.24, 0.34, 4, 0, -0.39, 0, Math.PI, Math.PI / 4, 0),
-    sphAt(0.09, 8, 6, 0, 0.06, 0.04, 1, 1, 0.55),                   // central boss
+    sphAt(0.09, 8, 6, 0, 0.06, 0.04, 1, 1, 0.55),
   ]);
 
   // Smooth anatomical warhorse torso, muscular haunches, chest & flowing tail
   const mountBody = safeMerge([
     capAt(0.29, 0.88, 5, 10, 0, 0.95, -0.04, Math.PI / 2, 0, 0, 0.96, 1.0, 1.04),
-    sphAt(0.28, 9, 7, 0, 0.98, 0.42, 0.96, 1.02, 1.05),             // muscular chest
-    sphAt(0.30, 9, 7, 0, 0.98, -0.48, 0.98, 1.05, 1.08),            // hindquarters
-    boxAt(0.30, 0.14, 0.48, 0, 1.24, -0.04),                        // saddle seat
-    capAt(0.065, 0.46, 3, 6, 0, 0.78, -0.86, -0.38, 0, 0),          // curved flowing tail
+    sphAt(0.28, 9, 7, 0, 0.98, 0.42, 0.96, 1.02, 1.05),
+    sphAt(0.30, 9, 7, 0, 0.98, -0.48, 0.98, 1.05, 1.08),
+    boxAt(0.30, 0.14, 0.48, 0, 1.24, -0.04),
+    capAt(0.065, 0.46, 3, 6, 0, 0.78, -0.86, -0.38, 0, 0),
   ]);
 
   // Smooth draped heraldic caparison barding hugging flanks & chest
@@ -373,7 +540,7 @@ function buildSculptedGeos() {
   const mountNeckHead = safeMerge([
     capAt(0.15, 0.48, 4, 8, 0, 1.32, 0.68, 0.46, 0, 0, 0.88, 1.0, 1.15),
     capAt(0.115, 0.36, 4, 8, 0, 1.56, 1.00, 1.28, 0, 0, 0.92, 1.0, 0.95),
-    boxAt(0.06, 0.42, 0.10, 0, 1.44, 0.56, 0.42, 0, 0),             // mane crest
+    boxAt(0.06, 0.42, 0.10, 0, 1.44, 0.56, 0.42, 0, 0),
     coneAt(0.045, 0.18, 5, -0.08, 1.76, 0.82, -0.15, 0, 0.12),
     coneAt(0.045, 0.18, 5, 0.08, 1.76, 0.82, -0.15, 0, -0.12),
   ]);
@@ -383,7 +550,7 @@ function buildSculptedGeos() {
     capAt(0.085, 0.32, 4, 7, 0, -0.22, 0),
     sphAt(0.072, 7, 5, 0, -0.42, 0.01),
     capAt(0.056, 0.30, 4, 7, 0, -0.60, 0.02),
-    cylAt(0.068, 0.082, 0.11, 7, 0, -0.805, 0.03),                  // hoof
+    cylAt(0.068, 0.082, 0.11, 7, 0, -0.805, 0.03),
   ]);
 
   const bannerPole = safeMerge([
@@ -402,11 +569,17 @@ function buildSculptedGeos() {
   shadow.rotateX(-Math.PI / 2);
 
   return {
-    torso, helm, plume, cape, arm, leg,
-    sword, halberd, axe, lance, bow, staff,
+    torso, helm, plume, horns, crown, cape, wings, arm, leg,
+    sword, halberd, axe, lance, pike, crossbow, hammer, scythe, dagger, bow, staff,
     shield, mountBody, mountBarding, mountNeckHead, mountLeg,
     bannerPole, bannerCloth, shadow,
   };
+}
+
+let cachedPortraitGeos: ReturnType<typeof buildSculptedGeos> | null = null;
+function getSharedPortraitGeos(): ReturnType<typeof buildSculptedGeos> {
+  if (!cachedPortraitGeos) cachedPortraitGeos = buildSculptedGeos();
+  return cachedPortraitGeos;
 }
 
 interface UnitAnimState {
@@ -444,7 +617,10 @@ export class LegionInstancedRenderer {
   private torsoM: THREE.InstancedMesh;
   private helmM: THREE.InstancedMesh;
   private plumeM: THREE.InstancedMesh;
+  private hornsM: THREE.InstancedMesh;
+  private crownM: THREE.InstancedMesh;
   private capeM: THREE.InstancedMesh;
+  private wingsM: THREE.InstancedMesh;
   private armLM: THREE.InstancedMesh;
   private armRM: THREE.InstancedMesh;
   private legLM: THREE.InstancedMesh;
@@ -453,6 +629,11 @@ export class LegionInstancedRenderer {
   private halberdM: THREE.InstancedMesh;
   private axeM: THREE.InstancedMesh;
   private lanceM: THREE.InstancedMesh;
+  private pikeM: THREE.InstancedMesh;
+  private crossbowM: THREE.InstancedMesh;
+  private hammerM: THREE.InstancedMesh;
+  private scytheM: THREE.InstancedMesh;
+  private daggerM: THREE.InstancedMesh;
   private bowM: THREE.InstancedMesh;
   private staffM: THREE.InstancedMesh;
   private shieldM: THREE.InstancedMesh;
@@ -490,16 +671,20 @@ export class LegionInstancedRenderer {
     this.textures.push(metalBump, clothBump, softShadowTex);
 
     const metalMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, metalness: 0.56, roughness: 0.36, envMapIntensity: 0.72,
-      bumpMap: metalBump, bumpScale: 0.04,
+      color: 0xffffff, metalness: 0.58, roughness: 0.34, envMapIntensity: 0.78,
+      bumpMap: metalBump, bumpScale: 0.045,
     });
     const brightMetalMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, metalness: 0.72, roughness: 0.28, envMapIntensity: 0.85,
-      bumpMap: metalBump, bumpScale: 0.03,
+      color: 0xffffff, metalness: 0.76, roughness: 0.25, envMapIntensity: 0.90,
+      bumpMap: metalBump, bumpScale: 0.032,
     });
     const clothMat = new THREE.MeshStandardMaterial({
       color: 0xffffff, metalness: 0.06, roughness: 0.86, envMapIntensity: 0.26, side: THREE.DoubleSide,
       bumpMap: clothBump, bumpScale: 0.05,
+    });
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, metalness: 0.22, roughness: 0.42, envMapIntensity: 0.55, side: THREE.DoubleSide,
+      bumpMap: clothBump, bumpScale: 0.035,
     });
     const mountMat = new THREE.MeshStandardMaterial({
       color: 0xffffff, metalness: 0.06, roughness: 0.80, envMapIntensity: 0.28,
@@ -509,12 +694,15 @@ export class LegionInstancedRenderer {
       map: softShadowTex, transparent: true, opacity: 0.82, depthWrite: false,
     });
 
-    this.mats.push(metalMat, brightMetalMat, clothMat, mountMat, shadowMat);
+    this.mats.push(metalMat, brightMetalMat, clothMat, wingMat, mountMat, shadowMat);
 
     this.torsoM = makeInstMesh(this.geos.torso, metalMat, true, true);
     this.helmM = makeInstMesh(this.geos.helm, brightMetalMat, false, false);
     this.plumeM = makeInstMesh(this.geos.plume, clothMat, false, false);
+    this.hornsM = makeInstMesh(this.geos.horns, brightMetalMat, false, false);
+    this.crownM = makeInstMesh(this.geos.crown, brightMetalMat, false, false);
     this.capeM = makeInstMesh(this.geos.cape, clothMat, false, false);
+    this.wingsM = makeInstMesh(this.geos.wings, wingMat, false, false);
     this.armLM = makeInstMesh(this.geos.arm, metalMat, false, false);
     this.armRM = makeInstMesh(this.geos.arm, metalMat, false, false);
     this.legLM = makeInstMesh(this.geos.leg, metalMat, false, false);
@@ -524,6 +712,11 @@ export class LegionInstancedRenderer {
     this.halberdM = makeInstMesh(this.geos.halberd, brightMetalMat, false, false);
     this.axeM = makeInstMesh(this.geos.axe, brightMetalMat, false, false);
     this.lanceM = makeInstMesh(this.geos.lance, brightMetalMat, false, false);
+    this.pikeM = makeInstMesh(this.geos.pike, brightMetalMat, false, false);
+    this.crossbowM = makeInstMesh(this.geos.crossbow, metalMat, false, false);
+    this.hammerM = makeInstMesh(this.geos.hammer, brightMetalMat, false, false);
+    this.scytheM = makeInstMesh(this.geos.scythe, brightMetalMat, false, false);
+    this.daggerM = makeInstMesh(this.geos.dagger, brightMetalMat, false, false);
     this.bowM = makeInstMesh(this.geos.bow, clothMat, false, false);
     this.staffM = makeInstMesh(this.geos.staff, brightMetalMat, false, false);
     this.shieldM = makeInstMesh(this.geos.shield, metalMat, true, false);
@@ -541,9 +734,11 @@ export class LegionInstancedRenderer {
     this.shadowM = makeInstMesh(this.geos.shadow, shadowMat, false, false);
 
     this.group.add(
-      this.torsoM, this.helmM, this.plumeM, this.capeM,
+      this.torsoM, this.helmM, this.plumeM, this.hornsM, this.crownM, this.capeM, this.wingsM,
       this.armLM, this.armRM, this.legLM, this.legRM,
-      this.swordM, this.halberdM, this.axeM, this.lanceM, this.bowM, this.staffM,
+      this.swordM, this.halberdM, this.axeM, this.lanceM,
+      this.pikeM, this.crossbowM, this.hammerM, this.scytheM, this.daggerM,
+      this.bowM, this.staffM,
       this.shieldM,
       this.mountBodyM, this.mountBardingM, this.mountHeadM,
       this.mountLegFL, this.mountLegFR, this.mountLegBL, this.mountLegBR,
@@ -645,9 +840,9 @@ export class LegionInstancedRenderer {
     this.shieldM.castShadow = shadowsEnabled;
     this.mountBodyM.castShadow = shadowsEnabled;
 
-    let cTorso = 0, cHelm = 0, cPlume = 0, cCape = 0;
+    let cTorso = 0, cHelm = 0, cPlume = 0, cHorns = 0, cCrown = 0, cCape = 0, cWings = 0;
     let cArmL = 0, cArmR = 0, cLegL = 0, cLegR = 0;
-    let cSword = 0, cHalberd = 0, cAxe = 0, cLance = 0, cBow = 0, cStaff = 0;
+    let cSword = 0, cHalberd = 0, cAxe = 0, cLance = 0, cPike = 0, cCrossbow = 0, cHammer = 0, cScythe = 0, cDagger = 0, cBow = 0, cStaff = 0;
     let cShield = 0;
     let cMBody = 0, cMBard = 0, cMHead = 0, cMFL = 0, cMFR = 0, cMBL = 0, cMBR = 0;
     let cBPole = 0, cBCloth = 0, cShadow = 0;
@@ -763,7 +958,7 @@ export class LegionInstancedRenderer {
       let weaponRoll = 0;
 
       if (slashActive) {
-        let strikeCurve = 0; // -1 = full windup back, +1 = full follow-through forward
+        let strikeCurve = 0;
         if (pSlash < 0.28) {
           strikeCurve = -Math.sin((pSlash / 0.28) * Math.PI * 0.5);
         } else if (pSlash < 0.52) {
@@ -779,33 +974,68 @@ export class LegionInstancedRenderer {
         }
 
         if (cls.weapon === 'bow') {
-          // Archer raises left bow arm straight, draws right string arm back to cheek then snaps
           const draw = pSlash < 0.42 ? Math.sin((pSlash / 0.42) * Math.PI * 0.5) : 1 - Math.min(1, (pSlash - 0.42) / 0.18);
           armLX = -1.42;
           armLY = 0.10;
           armRX = -1.35 + draw * 0.52;
           armRY = -0.32 * draw;
           torsoYaw = -0.28 * draw;
+        } else if (cls.weapon === 'crossbow') {
+          // Shoulder-aim crossbow + crisp upward recoil kick on loose
+          const kick = pSlash >= 0.40 && pSlash < 0.62 ? Math.sin(((pSlash - 0.40) / 0.22) * Math.PI) : 0;
+          armRX = -1.16 - kick * 0.24;
+          armLX = -1.12 - kick * 0.14;
+          armLY = -0.28;
+          torsoPitch = -kick * 0.10;
+          weaponPitch = 0.08 + kick * 0.12;
+        } else if (cls.weapon === 'pike') {
+          // Two-stage braced anti-cavalry phalanx thrust
+          torsoPitch += 0.18 * Math.max(0, strikeCurve);
+          armRX = -0.92 - strikeCurve * 0.44;
+          armLX = cls.hasShield ? -0.78 : -1.05 - strikeCurve * 0.28;
+          weaponPitch = -0.18 + strikeCurve * 0.14;
         } else if (cls.weapon === 'lance') {
-          // Couch & thrust war-lance forward
           torsoPitch += 0.14 * Math.max(0, strikeCurve);
           armRX = -1.18 + strikeCurve * 0.28;
           armRY = 0;
           weaponPitch = -0.35 + strikeCurve * 0.22;
+        } else if (cls.weapon === 'hammer') {
+          // Heavy overhead earth-shatter maul slam
+          torsoYaw = -strikeCurve * 0.35;
+          torsoPitch += strikeCurve * 0.34;
+          armRX = -2.15 + strikeCurve * 1.72;
+          armLX = -1.85 + strikeCurve * 1.45;
+          weaponPitch = 0.45;
+        } else if (cls.weapon === 'scythe') {
+          // Wide reaping grim arc
+          torsoYaw = strikeCurve * 0.92;
+          torsoPitch += 0.10 * Math.abs(strikeCurve);
+          armRX = -1.12;
+          armRY = -strikeCurve * 1.28;
+          armRZ = 0.42;
+          weaponPitch = 0.78;
+          weaponRoll = -0.72;
+        } else if (cls.weapon === 'dual_dagger') {
+          // Rapid cross-slash assassin flurry
+          torsoPitch += 0.26;
+          torsoYaw = Math.sin(pSlash * Math.PI * 2) * 0.65;
+          armRX = -1.25 + Math.sin(pSlash * Math.PI * 3) * 0.75;
+          armLX = -1.25 - Math.sin(pSlash * Math.PI * 3) * 0.75;
+          armRY = -0.35;
+          armLY = 0.35;
+          weaponPitch = 0.68;
+          weaponRoll = -0.4;
         } else if (cls.weapon === 'staff') {
-          // Raise & channel arcane bolt forward
           armRX = -1.55 + Math.max(0, strikeCurve) * 0.85;
           torsoPitch += 0.10 * Math.max(0, strikeCurve);
           weaponPitch = 0.42;
         } else if (u.comboIndex === 0) {
-          // Overhead cleave
           torsoYaw = -strikeCurve * 0.45;
           torsoPitch += strikeCurve * 0.22;
           armRX = -1.85 + strikeCurve * 1.45;
           armRZ = 0.18;
           weaponPitch = 0.55;
         } else if (u.comboIndex === 1) {
-          // Horizontal backhand sweep
           torsoYaw = strikeCurve * 0.72;
           armRX = -1.05;
           armRY = -strikeCurve * 1.15;
@@ -813,20 +1043,24 @@ export class LegionInstancedRenderer {
           weaponPitch = 0.92;
           weaponRoll = -0.6;
         } else {
-          // Forward shield-bash & thrust
           torsoYaw = strikeCurve * 0.28;
           armRX = -0.95 - strikeCurve * 0.52;
           armLX = cls.hasShield ? -0.95 - Math.max(0, strikeCurve) * 0.45 : armLX;
           weaponPitch = 1.12;
         }
       } else {
-        // Natural counter-phase arm swing during march / gallop
         const armStride = Math.sin(phase) * 0.58 * st.moveBlend;
-        armRX += cls.weapon === 'lance' ? -0.58 : cls.weapon === 'bow' ? -0.78 : -armStride;
-        armLX += cls.hasShield ? (shieldBrace ? -0.45 : armStride * 0.32) : armStride;
+        armRX += cls.weapon === 'lance' || cls.weapon === 'pike' ? -0.62 : cls.weapon === 'bow' || cls.weapon === 'crossbow' ? -0.82 : cls.weapon === 'dual_dagger' ? -0.45 - armStride * 0.6 : -armStride;
+        armLX += cls.hasShield ? (shieldBrace ? -0.45 : armStride * 0.32) : cls.weapon === 'dual_dagger' ? -0.45 + armStride * 0.6 : armStride;
         if (cls.weapon === 'bow') {
           armLX = -1.12;
           armRX = -0.95;
+        } else if (cls.weapon === 'crossbow') {
+          armLX = -1.05;
+          armLY = -0.22;
+          armRX = -1.08;
+        } else if (cls.weapon === 'pike') {
+          weaponPitch = -0.18;
         }
       }
 
@@ -914,11 +1148,25 @@ export class LegionInstancedRenderer {
         cLegR = this.pushPart(this.legRM, cLegR, 0.14, 0.56, brace * 0.5, -legSwing - brace, 0, u.dead ? 0.25 : 0, pal.armor, flash);
       }
 
-      // Torso, Greathelm, Plume, Draped Cloak
+      // Torso, Greathelm, Head Crest (plume/horns/crown), Flapping Wings & Draped Cloak
       const torsoY = riderY + breath;
       cTorso = this.pushPart(this.torsoM, cTorso, 0, torsoY, riderZ, torsoPitch, torsoYaw, 0, pal.armor, flash);
       cHelm = this.pushPart(this.helmM, cHelm, 0, torsoY + 0.60, riderZ + torsoPitch * 0.22, torsoPitch * 0.7, torsoYaw, 0, pal.trim, flash);
-      cPlume = this.pushPart(this.plumeM, cPlume, 0, torsoY + 0.94, riderZ + torsoPitch * 0.22, torsoPitch * 0.5 + Math.sin(phase * 2) * 0.08 * st.moveBlend, torsoYaw, 0, pal.plume, flash);
+      if (cls.headStyle === 'horns') {
+        cHorns = this.pushPart(this.hornsM, cHorns, 0, torsoY + 0.84, riderZ + torsoPitch * 0.22, torsoPitch * 0.6, torsoYaw, 0, pal.plume, flash);
+      } else if (cls.headStyle === 'crown') {
+        cCrown = this.pushPart(this.crownM, cCrown, 0, torsoY + 0.90, riderZ + torsoPitch * 0.22, torsoPitch * 0.6, torsoYaw, 0, pal.trim, flash);
+      } else {
+        cPlume = this.pushPart(this.plumeM, cPlume, 0, torsoY + 0.94, riderZ + torsoPitch * 0.22, torsoPitch * 0.5 + Math.sin(phase * 2) * 0.08 * st.moveBlend, torsoYaw, 0, pal.plume, flash);
+      }
+      if (cls.hasWings && !u.dead) {
+        const wingFlap = Math.sin(elapsed * 7.4 + u.uid * 0.9) * 0.44;
+        const wingColor = u.defId === 'reaper_sovereign' ? pal.cape : pal.plume;
+        const wOffY = isMounted ? torsoY - 0.14 : torsoY + 0.44;
+        const wOffZ = isMounted ? riderZ - 0.08 : riderZ - 0.22;
+        cWings = this.pushPart(this.wingsM, cWings, 0.16, wOffY, wOffZ, 0.08, torsoYaw - 0.34 - wingFlap, 0.12 + wingFlap * 0.22, wingColor, flash, 1.0, 1.0, 1.0);
+        cWings = this.pushPart(this.wingsM, cWings, -0.16, wOffY, wOffZ, 0.08, torsoYaw + 0.34 + wingFlap, -0.12 - wingFlap * 0.22, wingColor, flash, -1.0, 1.0, 1.0);
+      }
       if (cls.hasCape) {
         const capeTilt = 0.08 + st.moveBlend * 0.12 + st.chargeBlend * 0.12 + Math.sin(elapsed * 6.2 + u.uid) * (0.04 + st.moveBlend * 0.05);
         cCape = this.pushPart(this.capeM, cCape, 0, torsoY + 0.52, riderZ - 0.17, capeTilt, torsoYaw * 0.35, 0, pal.cape, flash);
@@ -954,7 +1202,7 @@ export class LegionInstancedRenderer {
         cShield = this.pushHandAttachment(this.shieldM, cShield, this.tmpArmLMat, 0.04, 0.04, 0.08, 0.35, shRotY, 0, pal.shield, flash);
       }
 
-      // Hand-attached Weapons (glued directly to Right gauntlet wrist, Bow on Left hand!)
+      // Hand-attached Weapons (glued directly to Right/Left gauntlet wrists!)
       if (cls.weapon === 'sword') {
         cSword = this.pushHandAttachment(this.swordM, cSword, this.tmpArmRMat, 0, 0, 0, weaponPitch, 0, weaponRoll, pal.weapon, flash);
       } else if (cls.weapon === 'halberd') {
@@ -966,6 +1214,17 @@ export class LegionInstancedRenderer {
         cAxe = this.pushHandAttachment(this.axeM, cAxe, this.tmpArmLMat, 0, 0, 0, weaponPitch - 0.12, 0, -weaponRoll, pal.weapon, flash);
       } else if (cls.weapon === 'lance') {
         cLance = this.pushHandAttachment(this.lanceM, cLance, this.tmpArmRMat, -0.04, 0.04, 0.02, weaponPitch + 0.95, 0, 0, pal.weapon, flash);
+      } else if (cls.weapon === 'pike') {
+        cPike = this.pushHandAttachment(this.pikeM, cPike, this.tmpArmRMat, -0.02, 0.02, -0.18, weaponPitch + 0.88, 0, 0, pal.weapon, flash);
+      } else if (cls.weapon === 'crossbow') {
+        cCrossbow = this.pushHandAttachment(this.crossbowM, cCrossbow, this.tmpArmRMat, 0.08, 0.04, 0.06, weaponPitch + 1.05, 0, 0, pal.weapon, flash);
+      } else if (cls.weapon === 'hammer') {
+        cHammer = this.pushHandAttachment(this.hammerM, cHammer, this.tmpArmRMat, 0, -0.12, 0, weaponPitch, 0, weaponRoll, pal.weapon, flash);
+      } else if (cls.weapon === 'scythe') {
+        cScythe = this.pushHandAttachment(this.scytheM, cScythe, this.tmpArmRMat, 0, -0.20, 0, weaponPitch * 0.72, 0, weaponRoll * 0.65, pal.weapon, flash);
+      } else if (cls.weapon === 'dual_dagger') {
+        cDagger = this.pushHandAttachment(this.daggerM, cDagger, this.tmpArmRMat, 0, 0, 0.02, weaponPitch, 0, weaponRoll, pal.weapon, flash);
+        cDagger = this.pushHandAttachment(this.daggerM, cDagger, this.tmpArmLMat, 0, 0, 0.02, weaponPitch - 0.14, 0, -weaponRoll, pal.weapon, flash);
       } else if (cls.weapon === 'bow') {
         cBow = this.pushHandAttachment(this.bowM, cBow, this.tmpArmLMat, 0, 0.02, 0.04, 1.35, 0, 0, pal.weapon, flash);
       } else if (cls.weapon === 'staff') {
@@ -997,7 +1256,10 @@ export class LegionInstancedRenderer {
     finalize(this.torsoM, cTorso);
     finalize(this.helmM, cHelm);
     finalize(this.plumeM, cPlume);
+    finalize(this.hornsM, cHorns);
+    finalize(this.crownM, cCrown);
     finalize(this.capeM, cCape);
+    finalize(this.wingsM, cWings);
     finalize(this.armLM, cArmL);
     finalize(this.armRM, cArmR);
     finalize(this.legLM, cLegL);
@@ -1006,6 +1268,11 @@ export class LegionInstancedRenderer {
     finalize(this.halberdM, cHalberd);
     finalize(this.axeM, cAxe);
     finalize(this.lanceM, cLance);
+    finalize(this.pikeM, cPike);
+    finalize(this.crossbowM, cCrossbow);
+    finalize(this.hammerM, cHammer);
+    finalize(this.scytheM, cScythe);
+    finalize(this.daggerM, cDagger);
     finalize(this.bowM, cBow);
     finalize(this.staffM, cStaff);
     finalize(this.shieldM, cShield);
@@ -1024,9 +1291,11 @@ export class LegionInstancedRenderer {
   public clear(): void {
     this.animStates.clear();
     const zero = (m: THREE.InstancedMesh) => { m.count = 0; };
-    zero(this.torsoM); zero(this.helmM); zero(this.plumeM); zero(this.capeM);
+    zero(this.torsoM); zero(this.helmM); zero(this.plumeM); zero(this.hornsM); zero(this.crownM);
+    zero(this.capeM); zero(this.wingsM);
     zero(this.armLM); zero(this.armRM); zero(this.legLM); zero(this.legRM);
     zero(this.swordM); zero(this.halberdM); zero(this.axeM); zero(this.lanceM);
+    zero(this.pikeM); zero(this.crossbowM); zero(this.hammerM); zero(this.scytheM); zero(this.daggerM);
     zero(this.bowM); zero(this.staffM); zero(this.shieldM);
     zero(this.mountBodyM); zero(this.mountBardingM); zero(this.mountHeadM);
     zero(this.mountLegFL); zero(this.mountLegFR); zero(this.mountLegBL); zero(this.mountLegBR);
@@ -1040,19 +1309,20 @@ export class LegionInstancedRenderer {
   }
 }
 
-/** Shared articulated portrait preview matching the 3D battlefield soldiers 1:1 */
+/** Shared articulated portrait preview matching the 3D battlefield soldiers 1:1 (reuses cached geometries!) */
 export function createInstancedPortraitPreview(def: UnitDefinition): THREE.Group {
   const root = new THREE.Group();
   const pal = getPalette(def.id, def.modelId, 'ally');
   const cls = classifyUnitVisual(def.id, def.modelId);
-  const geos = buildSculptedGeos();
+  const geos = getSharedPortraitGeos();
 
-  const armorMat = new THREE.MeshStandardMaterial({ color: pal.armor, metalness: 0.56, roughness: 0.36, envMapIntensity: 0.72 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, metalness: 0.72, roughness: 0.28, envMapIntensity: 0.85 });
+  const armorMat = new THREE.MeshStandardMaterial({ color: pal.armor, metalness: 0.58, roughness: 0.34, envMapIntensity: 0.78 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: pal.trim, metalness: 0.76, roughness: 0.25, envMapIntensity: 0.90 });
   const plumeMat = new THREE.MeshStandardMaterial({ color: pal.plume, metalness: 0.06, roughness: 0.86 });
   const capeMat = new THREE.MeshStandardMaterial({ color: pal.cape, metalness: 0.06, roughness: 0.86, side: THREE.DoubleSide });
-  const weaponMat = new THREE.MeshStandardMaterial({ color: pal.weapon, metalness: 0.72, roughness: 0.28, envMapIntensity: 0.85 });
-  const shieldMat = new THREE.MeshStandardMaterial({ color: pal.shield, metalness: 0.56, roughness: 0.34 });
+  const wingMat = new THREE.MeshStandardMaterial({ color: def.id === 'reaper_sovereign' ? pal.cape : pal.plume, metalness: 0.22, roughness: 0.42, side: THREE.DoubleSide });
+  const weaponMat = new THREE.MeshStandardMaterial({ color: pal.weapon, metalness: 0.76, roughness: 0.25, envMapIntensity: 0.90 });
+  const shieldMat = new THREE.MeshStandardMaterial({ color: pal.shield, metalness: 0.58, roughness: 0.34 });
   const mountMat = new THREE.MeshStandardMaterial({ color: pal.mount, metalness: 0.06, roughness: 0.80 });
 
   const isMounted = cls.mount !== 'none';
@@ -1084,8 +1354,32 @@ export function createInstancedPortraitPreview(def: UnitDefinition): THREE.Group
 
   const torso = new THREE.Mesh(geos.torso, armorMat); torso.position.set(0, riderY, 0);
   const helm = new THREE.Mesh(geos.helm, trimMat); helm.position.set(0, riderY + 0.60, 0);
-  const plume = new THREE.Mesh(geos.plume, plumeMat); plume.position.set(0, riderY + 0.94, 0);
-  root.add(torso, helm, plume);
+  root.add(torso, helm);
+  if (cls.headStyle === 'horns') {
+    const hn = new THREE.Mesh(geos.horns, plumeMat);
+    hn.position.set(0, riderY + 0.84, 0);
+    root.add(hn);
+  } else if (cls.headStyle === 'crown') {
+    const cr = new THREE.Mesh(geos.crown, trimMat);
+    cr.position.set(0, riderY + 0.90, 0);
+    root.add(cr);
+  } else {
+    const plume = new THREE.Mesh(geos.plume, plumeMat);
+    plume.position.set(0, riderY + 0.94, 0);
+    root.add(plume);
+  }
+  if (cls.hasWings) {
+    const wY = isMounted ? riderY - 0.14 : riderY + 0.44;
+    const wZ = isMounted ? -0.08 : -0.22;
+    const wR = new THREE.Mesh(geos.wings, wingMat);
+    wR.position.set(0.16, wY, wZ);
+    wR.rotation.set(0.08, -0.34, 0.14);
+    const wL = new THREE.Mesh(geos.wings, wingMat);
+    wL.position.set(-0.16, wY, wZ);
+    wL.rotation.set(0.08, 0.34, -0.14);
+    wL.scale.x = -1;
+    root.add(wR, wL);
+  }
   if (cls.hasCape) {
     const cape = new THREE.Mesh(geos.cape, capeMat);
     cape.position.set(0, riderY + 0.52, -0.17);
@@ -1095,12 +1389,12 @@ export function createInstancedPortraitPreview(def: UnitDefinition): THREE.Group
 
   const armL = new THREE.Group();
   armL.position.set(0.34, riderY + 0.48, 0);
-  armL.rotation.set(cls.weapon === 'bow' ? -1.12 : cls.hasShield ? -0.58 : -0.25, cls.hasShield ? -0.32 : 0, -0.12);
+  armL.rotation.set(cls.weapon === 'bow' || cls.weapon === 'crossbow' ? -1.12 : cls.hasShield ? -0.58 : -0.25, cls.hasShield ? -0.32 : 0, -0.12);
   armL.add(new THREE.Mesh(geos.arm, armorMat));
 
   const armR = new THREE.Group();
   armR.position.set(-0.34, riderY + 0.48, 0);
-  armR.rotation.set(cls.weapon === 'lance' ? -0.95 : -0.45, 0, 0.08);
+  armR.rotation.set(cls.weapon === 'lance' || cls.weapon === 'pike' || cls.weapon === 'crossbow' ? -0.95 : -0.45, 0, 0.08);
   armR.add(new THREE.Mesh(geos.arm, armorMat));
 
   if (cls.hasShield) {
@@ -1120,14 +1414,19 @@ export function createInstancedPortraitPreview(def: UnitDefinition): THREE.Group
       cls.weapon === 'halberd' ? geos.halberd
       : cls.weapon === 'axe' || cls.weapon === 'dualaxe' ? geos.axe
       : cls.weapon === 'lance' ? geos.lance
+      : cls.weapon === 'pike' ? geos.pike
+      : cls.weapon === 'crossbow' ? geos.crossbow
+      : cls.weapon === 'hammer' ? geos.hammer
+      : cls.weapon === 'scythe' ? geos.scythe
+      : cls.weapon === 'dual_dagger' ? geos.dagger
       : cls.weapon === 'staff' ? geos.staff
       : geos.sword;
     const w = new THREE.Mesh(weapGeo, weaponMat);
-    w.position.set(0, HAND_GRIP_Y + (cls.weapon === 'halberd' || cls.weapon === 'staff' ? -0.18 : 0), HAND_GRIP_Z);
-    w.rotation.x = cls.weapon === 'lance' ? 1.15 : 0.28;
+    w.position.set(0, HAND_GRIP_Y + (cls.weapon === 'halberd' || cls.weapon === 'staff' || cls.weapon === 'scythe' ? -0.18 : 0), HAND_GRIP_Z);
+    w.rotation.x = cls.weapon === 'lance' || cls.weapon === 'pike' || cls.weapon === 'crossbow' ? 1.05 : 0.28;
     armR.add(w);
-    if (cls.weapon === 'dualaxe') {
-      const w2 = new THREE.Mesh(geos.axe, weaponMat);
+    if (cls.weapon === 'dualaxe' || cls.weapon === 'dual_dagger') {
+      const w2 = new THREE.Mesh(cls.weapon === 'dual_dagger' ? geos.dagger : geos.axe, weaponMat);
       w2.position.set(0, HAND_GRIP_Y, HAND_GRIP_Z);
       w2.rotation.x = 0.25;
       armL.add(w2);

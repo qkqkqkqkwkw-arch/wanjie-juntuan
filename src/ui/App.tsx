@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BattleEngine } from '../core/battleEngine';
-import { BatchMode, BattleSnapshot, BattleTheme, CameraMode, DamageNumberMode, FactionId, OrientationMode, PersistentSave, QualityTier } from '../core/types';
+import { BatchMode, BattleSnapshot, BattleTheme, CameraMode, DamageNumberMode, DeployLane, FactionId, OrientationMode, PersistentSave, QualityTier } from '../core/types';
 import { ALL_TALENTS } from '../data/races';
 import { UNIT_LIST } from '../data/units';
 import { STAGE_MAP } from '../data/stages';
@@ -8,15 +8,18 @@ import { ModelRegistry } from '../render/ModelRegistry';
 import { BattleScene, FloatingTextScreen } from '../render/BattleScene';
 import { AudioManager, AudioMode } from '../render/AudioManager';
 import { renderUnitPortraits } from '../render/PortraitRenderer';
+import { isInstancedLegionUnit } from '../render/LegionInstancedRenderer';
 import { saveAdapter } from '../services/saveAdapter';
 import { TitleScreen } from './TitleScreen';
 import { TopHud } from './TopHud';
 import { CommandDock } from './CommandDock';
-import { FloatingOverlay, ResultModal } from './FloatingOverlay';
+import { computeBattleRank, FloatingOverlay, ResultModal } from './FloatingOverlay';
 import { UnitInspectorModal } from './UnitInspectorModal';
 import { EraChoiceModal } from './EraChoiceModal';
 import { GuidePage } from './GuidePage';
 import { BattleMenuModal } from './BattleMenuModal';
+
+const RANK_ORDER: Record<string, number> = { B: 1, A: 2, S: 3, SS: 4, SSS: 5 };
 
 const IS_QA_SHOWCASE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa_showcase') === '1';
 const IS_QA_PAUSE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa_pause') === '1';
@@ -65,59 +68,68 @@ function setupQaShowcase(engine: BattleEngine): void {
   engine.drops = [];
   engine.bossAlert = null;
   engine.chargeOrderActiveTimer = 5.0;
+  engine.bannerOwner = 'ally';
+  engine.bannerControl = 100;
   engine.drainEvents();
 
+  // Keep central midfield war-banner ring (x in [-5, 5], z in [-5, 5]) clear while framing all 7 new GLBs + 2 compounds + new weapons/wings
   const allyRegiments: Array<[string, number, number]> = [
-    ['iron_infantry', -5.2, -13.5],
-    ['iron_infantry', -5.2, 0],
-    ['iron_infantry', -5.2, 13.5],
-    ['paladin', -9.2, -6.8],
-    ['royal_cavalry', -12.8, -15.2],
-    ['royal_cavalry', -12.8, 15.2],
-    ['longbow_ranger', -20.5, -9.5],
-    ['longbow_ranger', -20.5, 9.5],
-    ['archmage', -25.0, 0],
-    ['war_bull', -10.4, 7.6],
-    ['holy_arbiter', -13.4, 3.2],
-    ['holy_dragon', -16.0, -3.0],
+    ['pike_phalanx', -7.2, -7.8],
+    ['siege_hammer', -7.2, 7.8],
+    ['iron_infantry', -13.0, -13.5],
+    ['heavy_crossbow', -17.5, -6.5],
+    ['seraph_valkyrie', -16.8, 12.2],
   ];
   const enemyRegiments: Array<[string, number, number]> = [
-    ['skeleton_guard', 5.2, -13.5],
-    ['skeleton_guard', 5.2, 0],
-    ['skeleton_guard', 5.2, 13.5],
-    ['berserker_orc', 9.2, 6.8],
-    ['hell_knight', 12.8, -15.2],
-    ['hell_knight', 12.8, 15.2],
-    ['skeleton_archer', 20.5, -9.5],
-    ['skeleton_archer', 20.5, 9.5],
-    ['demon_bull', 11.4, -7.8],
-    ['abyss_spider', 11.2, -2.8],
-    ['eternal_lich_king', 15.6, 3.2],
-    ['abyss_dragon', 16.0, -3.2],
+    ['blood_reaper', 7.2, -7.8],
+    ['shadow_assassin', 7.2, 7.8],
+    ['skeleton_guard', 13.0, -13.5],
+    ['reaper_sovereign', 14.5, 11.8],
+    ['skeleton_archer', 17.8, -6.8],
+  ];
+
+  // Single-specimen hero lineup near center for crisp close-up facing & fidelity QA
+  const allySpecimens: Array<[string, number, number]> = [
+    ['horned_mammoth', -10.8, -4.4],
+    ['mammoth_warlord', -14.8, -1.6],
+    ['raptor_pack', -8.8, 0.2],
+    ['raptor_pack', -9.6, 2.2],
+    ['raptor_rider_unit', -11.4, 5.2],
+    ['imperial_walker', -14.6, 5.6],
+    ['thunder_wasp', -10.4, -1.8],
+    ['pegasus_lancer', -13.2, 2.2],
+  ];
+  const enemySpecimens: Array<[string, number, number]> = [
+    ['plague_ooze', 8.8, -0.4],
+    ['plague_ooze', 9.8, 2.2],
+    ['dread_gargoyle', 10.6, -4.4],
+    ['frost_wyrm', 14.4, -1.8],
+    ['abyss_dragon', 15.8, 5.4],
+    ['demon_bull', 11.6, 5.2],
   ];
 
   let seq = 1;
-  for (const [id, x, z] of allyRegiments) {
-    const spawned = engine.spawnRegiment(id, 'ally', x, z, false);
-    for (const u of spawned) {
-      if (u.role === 'cavalry') u.isCharging = true;
-      if (Math.abs(u.x) < 8.5) {
-        u.animState = 'attack';
-        u.attackSeq = seq++;
-        u.comboIndex = (seq % 3) as 0 | 1 | 2;
-      }
+  const pose = (u: BattleEngine['units'][number]) => {
+    if (u.role === 'cavalry') u.isCharging = true;
+    if (Math.abs(u.x) < 8.5) {
+      u.animState = 'attack';
+      u.attackSeq = seq++;
+      u.comboIndex = (seq % 3) as 0 | 1 | 2;
     }
+  };
+  for (const [id, x, z] of allyRegiments) {
+    engine.spawnRegiment(id, 'ally', x, z, false).forEach(pose);
   }
   for (const [id, x, z] of enemyRegiments) {
-    const spawned = engine.spawnRegiment(id, 'enemy', x, z, false);
-    for (const u of spawned) {
-      if (u.role === 'cavalry') u.isCharging = true;
-      if (Math.abs(u.x) < 8.5) {
-        u.animState = 'attack';
-        u.attackSeq = seq++;
-        u.comboIndex = (seq % 3) as 0 | 1 | 2;
-      }
-    }
+    engine.spawnRegiment(id, 'enemy', x, z, false).forEach(pose);
+  }
+  for (const [id, x, z] of allySpecimens) {
+    const u = engine.spawnUnitById(id, 'ally', x, z);
+    if (u) pose(u);
+  }
+  for (const [id, x, z] of enemySpecimens) {
+    const u = engine.spawnUnitById(id, 'enemy', x, z);
+    if (u) pose(u);
   }
   engine.drainEvents();
 }
@@ -223,7 +235,7 @@ export const App: React.FC = () => {
     const modelIds = new Set<string>([
       'fortress_ally', 'fortress_enemy',
       'drop_gold', 'drop_soul', 'drop_core', 'drop_rune', 'skeleton_minion',
-      ...UNIT_LIST.map((u) => u.modelId),
+      ...UNIT_LIST.filter((u) => !isInstancedLegionUnit(u.modelId)).map((u) => u.modelId),
     ]);
     registry.preloadList(Array.from(modelIds), (done, total) => {
       setLoadProgress(total > 0 ? done / total : 1);
@@ -330,6 +342,8 @@ export const App: React.FC = () => {
         setShowResetPan(battleScene.isManuallyPanned());
         if ((nextSnap.status === 'victory' || nextSnap.status === 'defeat') && !saveRecordedRef.current) {
           saveRecordedRef.current = true;
+          const evalRank = computeBattleRank(nextSnap);
+          const bonusEss = nextSnap.status === 'victory' ? Math.round(nextSnap.earnedEssence * evalRank.bonusMult) : 0;
           const usedIds = Array.from(
             new Set([
               ...nextSnap.loadout,
@@ -338,17 +352,25 @@ export const App: React.FC = () => {
               ...Object.keys(nextSnap.aliveByDef),
             ]),
           );
-          persist((prev) => ({
-            ...prev,
-            essence: prev.essence + nextSnap.earnedEssence,
-            totalKills: prev.totalKills + nextSnap.kills,
-            totalFusions: prev.totalFusions + nextSnap.totalFusionsThisRun,
-            bestStage: nextSnap.status === 'victory' && !nextSnap.isEndless ? Math.max(prev.bestStage, nextSnap.stageId) : prev.bestStage,
-            endlessBestWave: nextSnap.isEndless ? Math.max(prev.endlessBestWave, nextSnap.waveIndex) : prev.endlessBestWave,
-            endlessBestKills: nextSnap.isEndless ? Math.max(prev.endlessBestKills, nextSnap.kills) : prev.endlessBestKills,
-            unlockedCodex: Array.from(new Set([...prev.unlockedCodex, ...usedIds])),
-            lastFaction: selectedFaction,
-          }));
+          persist((prev) => {
+            const prevBest = prev.bestRanks?.[nextSnap.stageId];
+            const shouldUpdateRank =
+              nextSnap.status === 'victory' &&
+              !nextSnap.isEndless &&
+              (!prevBest || RANK_ORDER[evalRank.rank] > (RANK_ORDER[prevBest] ?? 0));
+            return {
+              ...prev,
+              essence: prev.essence + nextSnap.earnedEssence + bonusEss,
+              totalKills: prev.totalKills + nextSnap.kills,
+              totalFusions: prev.totalFusions + nextSnap.totalFusionsThisRun,
+              bestStage: nextSnap.status === 'victory' && !nextSnap.isEndless ? Math.max(prev.bestStage, nextSnap.stageId) : prev.bestStage,
+              bestRanks: shouldUpdateRank ? { ...(prev.bestRanks ?? {}), [nextSnap.stageId]: evalRank.rank } : prev.bestRanks,
+              endlessBestWave: nextSnap.isEndless ? Math.max(prev.endlessBestWave, nextSnap.waveIndex) : prev.endlessBestWave,
+              endlessBestKills: nextSnap.isEndless ? Math.max(prev.endlessBestKills, nextSnap.kills) : prev.endlessBestKills,
+              unlockedCodex: Array.from(new Set([...prev.unlockedCodex, ...usedIds])),
+              lastFaction: selectedFaction,
+            };
+          });
         }
       }
     };
@@ -447,6 +469,7 @@ export const App: React.FC = () => {
       <>
         <TitleScreen
           save={save}
+          portraits={portraits}
           selectedFaction={selectedFaction}
           selectedStage={selectedStage}
           loadingProgress={loadProgress}
@@ -456,6 +479,12 @@ export const App: React.FC = () => {
           forceRotate={forceRotate}
           onSelectFaction={(f) => { setSelectedFaction(f); persist((p) => ({ ...p, lastFaction: f })); }}
           onSelectStage={setSelectedStage}
+          onUpdateCustomDeck={(fac, deck) => {
+            persist((p) => ({
+              ...p,
+              customDecks: { ...(p.customDecks ?? {}), [fac]: deck },
+            }));
+          }}
           onBuyTalent={handleBuyTalent}
           onSetQuality={handleSetQuality}
           onToggleBattleTheme={handleToggleBattleTheme}
@@ -591,6 +620,12 @@ export const App: React.FC = () => {
           portraits={portraits}
           onSetBatchMode={(mode: BatchMode) => {
             engineRef.current?.setBatchMode(mode);
+            audioRef.current?.unlock();
+            audioRef.current?.play('ui');
+            refreshSnap();
+          }}
+          onSetDeployLane={(lane: DeployLane) => {
+            engineRef.current?.setDeployLane(lane);
             audioRef.current?.unlock();
             audioRef.current?.play('ui');
             refreshSnap();

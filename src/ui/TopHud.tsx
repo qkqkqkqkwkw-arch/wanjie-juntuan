@@ -55,7 +55,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         <button
           className={`era-badge ${snap.canUpgradeEra ? 'ready' : ''}`}
           onClick={onUpgradeEra}
-          title="战功满条免费升本，或随时花金币直接升本；每30秒自动晋升"
+          title="战功满条免费升本，或随时花金币直接升本；每36秒自动晋升"
           style={{ position: 'relative', overflow: 'hidden' }}
         >
           <div>{eraTopLabel}</div>
@@ -75,7 +75,7 @@ export const TopHud: React.FC<TopHudProps> = ({
 
         <div className="castle-bar">
           <div className="castle-bar-head" style={{ color: '#fca5a5' }}>
-            <span>{Math.ceil(snap.enemyCastleHp)}</span>
+            <span>{Math.ceil(snap.enemyCastleHp)}{snap.enemyFortressShieldTimer > 0 ? ' 🛡' : ''}</span>
             <span>敌堡 {snap.enemyCount}</span>
           </div>
           <div className="bar-track">
@@ -84,7 +84,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         </div>
       </div>
 
-      <div className="frontline-bar" title="战线推进对比">
+      <div className="frontline-bar" title="战线推进与中军战旗归属">
         <div className="frontline-fill-ally" style={{ width: `${frontPct}%` }} />
         <div className="frontline-marker" style={{ left: `${frontPct}%` }} />
       </div>
@@ -93,6 +93,29 @@ export const TopHud: React.FC<TopHudProps> = ({
         <div className="res-group">
           <span className="res-pill gold">🪙 {snap.gold}</span>
           <span className="res-pill soul">💎 {snap.soul}</span>
+          <span
+            className="res-pill"
+            style={{
+              borderColor: snap.bannerOwner === 'ally' ? '#38bdf8' : snap.bannerOwner === 'enemy' ? '#f43f5e' : '#eab308',
+              color: snap.bannerOwner === 'ally' ? '#7dd3fc' : snap.bannerOwner === 'enemy' ? '#fca5a5' : '#fde047',
+            }}
+            title="占领中央战旗可获+22%经济与+12%攻击士气"
+          >
+            🚩{snap.bannerOwner === 'ally' ? '我控旗' : snap.bannerOwner === 'enemy' ? '敌控旗' : `争旗${Math.round(snap.bannerControl)}`}
+          </span>
+          {snap.allyFortressShieldTimer > 0 && (
+            <span className="res-pill" style={{ color: '#7dd3fc', borderColor: '#38bdf8' }}>🛡圣盾</span>
+          )}
+          {snap.activeSynergies.map((syn) => (
+            <span
+              key={syn.id}
+              className="res-pill"
+              style={{ color: syn.color, borderColor: syn.color }}
+              title={syn.bonusText}
+            >
+              {syn.name}
+            </span>
+          ))}
           {snap.era < 5 && (
             <span className="res-pill xp">
               战功 {snap.xp}/{snap.xpToNextEra}
